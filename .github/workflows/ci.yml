@@ -182,6 +182,8 @@ jobs:
           fi
           echo "/health: $body"
           jq -e '.status == "ok"' <<<"$body" >/dev/null
+          # The image names the commit it was built from.
+          jq -e --arg sha "$(git rev-parse HEAD)" '.commit == $sha' <<<"$body" >/dev/null
 
           # Auth is on: /mcp without the token must be refused.
           code="$(curl -sS -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8080/mcp)"

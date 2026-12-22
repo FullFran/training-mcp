@@ -229,6 +229,14 @@ func restTimerOut(live training.LiveWorkout) RestTimerOut {
 	}
 	out.NextSet = restTimerNext(live)
 	out.Exercises = restTimerExercises(live)
+	if live.Next == nil && out.NextSet != nil {
+		// Repeating the last exercise: show the same progress as the picker.
+		for _, item := range out.Exercises {
+			if item.Exercise == out.NextSet.Exercise {
+				out.NextSet.DoneSets, out.NextSet.TargetSets = item.DoneSets, item.TargetSets
+			}
+		}
+	}
 	return out
 }
 

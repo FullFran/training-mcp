@@ -235,9 +235,20 @@ func TestRestTimerNextSetStartsFromWhatWasLastDone(t *testing.T) {
 	}
 	// Without a plan the next set repeats the last exercise.
 	live.Next = nil
-	if got := restTimerOut(live).NextSet; got == nil || *got != (RestTimerNext{Exercise: "banca", WeightKG: 80, Reps: 8}) {
+	if got := restTimerOut(live).NextSet; got == nil || *got != (RestTimerNext{Exercise: "banca", WeightKG: 80, Reps: 8, DoneSets: 1}) {
 		t.Fatalf("next set without a plan = %+v", got)
 	}
+	// Its count is the picker's: warm-ups are left out.
+	live.Session.Sets = append([]training.Set{{ID: 9, Exercise: "banca", WeightKG: 40, Reps: 10, Category: training.SetWarmup}}, live.Session.Sets...)
+	if got := restTimerOut(live).NextSet; got == nil || got.DoneSets != 1 {
+		t.Fatalf("next set after a warm-up = %+v, want 1 set done", got)
+	}
+	// With the plan finished it keeps the plan's count.
+	live.Progress = []training.PlanProgress{{Exercise: "banca", TargetSets: 1, DoneSets: 1, RepMax: 8}}
+	if got := restTimerOut(live).NextSet; got == nil || got.DoneSets != 1 || got.TargetSets != 1 {
+		t.Fatalf("next set with the plan finished = %+v, want 1/1", got)
+	}
+	live.Progress = nil
 	live.LastSet, live.Session = nil, nil
 	if got := restTimerOut(live).NextSet; got != nil {
 		t.Fatalf("next set with nothing done or planned = %+v, want none", got)

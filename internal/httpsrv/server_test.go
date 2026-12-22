@@ -81,6 +81,19 @@ func TestRoutesHealthAndMethodBehaviorAndBypassWarning(t *testing.T) {
 	}
 }
 
+// The image build sets Commit; a build without it answers as before.
+func TestHealthReportsTheCommitItWasBuiltFrom(t *testing.T) {
+	old := Commit
+	t.Cleanup(func() { Commit = old })
+	Commit = "0123456789abcdef0123456789abcdef01234567"
+	w := httptest.NewRecorder()
+	Routes(http.NotFoundHandler(), true, "").ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/health", nil))
+	want := "{\"status\":\"ok\",\"commit\":\"0123456789abcdef0123456789abcdef01234567\"}\n"
+	if w.Code != http.StatusOK || w.Body.String() != want {
+		t.Fatalf("health = %d %q, want %q", w.Code, w.Body.String(), want)
+	}
+}
+
 func TestRoutesRequireBearerForEveryMCPMethodWithoutLeakingCredential(t *testing.T) {
 	for _, method := range []string{http.MethodGet, http.MethodPost, http.MethodDelete} {
 		r := httptest.NewRequest(method, "/mcp", strings.NewReader("{}"))

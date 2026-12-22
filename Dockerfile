@@ -10,9 +10,15 @@ COPY go.mod go.sum ./
 RUN go mod download
 
 COPY . .
-RUN CGO_ENABLED=0 GOOS=linux go build \
+# /health reports the commit. This image has no git, so it is read from the
+# checkout: the deploy agent's HEAD is detached and holds the hash itself, a
+# branch's HEAD names a ref. Anything else leaves it empty, never fails the build.
+RUN commit="$(cat .git/HEAD 2>/dev/null || true)"; \
+    case "$commit" in "ref: "*) commit="$(cat ".git/${commit#ref: }" 2>/dev/null || true)" ;; esac; \
+    commit="$(printf '%s' "$commit" | grep -xE '[0-9a-f]{40}' || true)"; \
+    CGO_ENABLED=0 GOOS=linux go build \
       -trimpath \
-      -ldflags="-s -w" \
+      -ldflags="-s -w -X github.com/fullfran/training-mcp/internal/httpsrv.Commit=$commit" \
       -o /out/training-mcp ./cmd/training-mcp
 
 # Pre-create the data directory with the runtime UID. A named Docker volume
