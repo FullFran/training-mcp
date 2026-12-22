@@ -1,5 +1,5 @@
 // The rest-timer view, rendered by an MCP Apps host for render_rest_timer
-// (ui://vibetraining/rest-timer/v4). It talks to the host only through the
+// (ui://vibetraining/rest-timer/v5). It talks to the host only through the
 // official ext-apps App bridge: the tool result arrives as a notification, and
 // every action calls a server tool through the host, which runs it as the
 // signed-in person. The view holds no credentials and calls no URL.
@@ -30,6 +30,7 @@ import {
   parseTimerData,
   pickerOptions,
   progressText,
+  readArguments,
   project,
   resolveMode,
   RPE_CHOICES,
@@ -50,6 +51,7 @@ import {
   type ViewMode,
   type WriteOutcome,
 } from "./model.ts";
+import { fetchUntilArrived, isOlder } from "./arrival.ts";
 
 const RENDER = "render_rest_timer";
 const RING = 326.73; // circumference of the r=52 ring
@@ -106,6 +108,9 @@ let logging = false;
 // The mode the person selected with the toggle on this screen. It outlives
 // refreshes and later results, which only carry the mode the tool asked for.
 let chosenMode: ViewMode | undefined;
+// The mode the tool was called with, which every read of this view repeats: a
+// read without it answers "full" and would expand a timer-only view.
+let requestedMode: string | undefined;
 
 function unit(): string {
   return data?.weight_unit === "lb" ? "lb" : "kg";
@@ -241,6 +246,7 @@ function accept(structured: unknown): void {
   if (!parsed) return;
   // +30 s belongs to the rest it was pressed in.
   if (parsed.rest.since !== data?.rest.since || parsed.rest.state === "stopped") extra = 0;
+  if (!data) el.notice.hidden = true;
   data = parsed;
   receivedAt = performance.now();
   drawMode();
@@ -263,7 +269,16 @@ function applyContext(ctx: McpUiHostContext | undefined): void {
 
 const app = new App({ name: "vibeTraining rest timer", version: "2.0.0" }, {});
 
-app.ontoolresult = (params) => accept(params.structuredContent);
+app.ontoolinput = (params) => {
+  if (typeof params.arguments?.mode === "string") requestedMode = params.arguments.mode;
+};
+app.ontoolresult = (params) => {
+  const parsed = parseTimerData(params.structuredContent);
+  // The view may have read the timer itself while this one was on its way.
+  if (!parsed || isOlder(parsed.now, data?.now)) return;
+  requestedMode = parsed.mode ?? requestedMode;
+  accept(parsed);
+};
 app.onhostcontextchanged = (params) => applyContext(params as McpUiHostContext);
 
 // refresh re-reads the server's truth and returns it; undefined when the host
@@ -272,7 +287,7 @@ app.onhostcontextchanged = (params) => applyContext(params as McpUiHostContext);
 async function refresh(): Promise<RestTimerData | undefined> {
   el.refresh.disabled = true;
   try {
-    const result = await app.callServerTool({ name: RENDER, arguments: {} });
+    const result = await app.callServerTool({ name: RENDER, arguments: readArguments(requestedMode, chosenMode) });
     if (result.isError) return undefined;
     accept(result.structuredContent);
     return parseTimerData(result.structuredContent);
@@ -516,5 +531,22 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible" && data) void refresh();
 });
 
-await app.connect();
-applyContext(app.getHostContext());
+// noTimer replaces "Loading rest…" when nothing will come, so the view never
+// waits in silence.
+function noTimer(text: string): void {
+  if (data) return;
+  el.status.textContent = "No timer received";
+  notify("error", text);
+}
+
+try {
+  await app.connect();
+  applyContext(app.getHostContext());
+  fetchUntilArrived({
+    arrived: () => data !== undefined,
+    fetch: refresh,
+    giveUp: () => noTimer("This chat did not send the timer. Press Refresh, or ask for the timer again."),
+  });
+} catch {
+  noTimer("This chat did not connect to the timer. Ask for the timer again.");
+}

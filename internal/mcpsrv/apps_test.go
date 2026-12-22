@@ -31,7 +31,7 @@ func TestRenderRestTimerDeclaresItsView(t *testing.T) {
 		t.Fatal("render_rest_timer is not listed")
 	}
 	meta, _ := json.Marshal(tool.Meta)
-	if string(meta) != `{"ui":{"resourceUri":"ui://vibetraining/rest-timer/v4"},"ui/resourceUri":"ui://vibetraining/rest-timer/v4"}` {
+	if string(meta) != `{"ui":{"resourceUri":"ui://vibetraining/rest-timer/v5"},"ui/resourceUri":"ui://vibetraining/rest-timer/v5"}` {
 		t.Fatalf("_meta = %s", meta)
 	}
 	if props, _ := tool.InputSchema.(map[string]any)["properties"].(map[string]any); len(props) != 1 || props["mode"] == nil {

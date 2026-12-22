@@ -1,7 +1,7 @@
 // Timer-only compact mode and the full workout mode (#132).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { modeToggleLabel, nextMode, project, resolveMode, timerLabel, type RestTimerData } from "./model.ts";
+import { modeToggleLabel, nextMode, project, readArguments, resolveMode, timerLabel, type RestTimerData } from "./model.ts";
 
 function snapshot(rest: RestTimerData["rest"], extra: Partial<RestTimerData> = {}): RestTimerData {
   return { now: "2026-11-14T20:00:00Z", idle_after_seconds: 1200, rest, ...extra };
@@ -45,4 +45,11 @@ test("both modes derive the countdown from the same snapshot", () => {
   const d = snapshot({ target_seconds: 90, state: "resting", elapsed_seconds: 35, remaining_seconds: 55 }, { mode: "compact" });
   const full = { ...d, mode: "full" as const };
   for (const ms of [0, 12_000, 70_000]) assert.deepEqual(project(d, ms), project(full, ms));
+});
+
+test("reading again keeps the mode on screen", () => {
+  assert.deepEqual(readArguments("compact", undefined), { mode: "compact" });
+  assert.deepEqual(readArguments("compact", "full"), { mode: "full" });
+  assert.deepEqual(readArguments("full", "compact"), { mode: "compact" });
+  assert.deepEqual(readArguments(undefined, undefined), { mode: "full" });
 });
