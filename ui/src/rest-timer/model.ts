@@ -361,6 +361,13 @@ export function resolveMode(requested: string | undefined, chosen: ViewMode | un
   return requested === "compact" ? "compact" : "full";
 }
 
+// readArguments is what the view sends when it reads the timer again. It names
+// the mode on screen: a read without one answers "full", which would expand a
+// timer-only view.
+export function readArguments(requested: string | undefined, chosen: ViewMode | undefined): { mode: ViewMode } {
+  return { mode: resolveMode(requested, chosen) };
+}
+
 export function nextMode(mode: ViewMode): ViewMode {
   return mode === "compact" ? "full" : "compact";
 }

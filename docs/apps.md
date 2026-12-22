@@ -10,7 +10,7 @@ without MCP Apps gets that tool's text instead.
 ## How a view reaches the chat
 
 1. The tool lists `_meta.ui.resourceUri`, for example
-   `ui://vibetraining/rest-timer/v4`. It also sends the deprecated flat
+   `ui://vibetraining/rest-timer/v5`. It also sends the deprecated flat
    `_meta["ui/resourceUri"]`, as the official `registerAppTool` does.
 2. A host that supports MCP Apps reads that resource (`resources/read`,
    MIME `text/html;profile=mcp-app`) and renders it in a sandboxed iframe.
@@ -31,11 +31,25 @@ on `resources/read` (it sends it on `tools/call`), so the server fills a missing
 `Mcp-Name` from the body's URI (`internal/mcpsrv/header_compat.go`). A header
 that is present and differs is still rejected.
 
+A host keeps the tool list, and the view URI in it, after a deploy. ChatGPT
+updates it only when the person selects **Refresh** on the connection
+([Refresh metadata](https://developers.openai.com/plugins/deploy/connect-chatgpt#refresh-metadata)).
+Every URI that was ever deployed therefore keeps answering `resources/read`
+with the current view (`retiredAppURIs` in `internal/mcpsrv/apps.go`); only the
+current one is listed.
+
+The specification says the host must send the tool result after the view is
+initialized, but it has no replay, and ChatGPT is reported to miss it at times
+([openai-apps-sdk-examples#239](https://github.com/openai/openai-apps-sdk-examples/issues/239)).
+A view with no result after 3 seconds calls `render_rest_timer` itself, tries
+twice more, and then says that no timer arrived instead of staying on
+"Loading rest…". A result older than the one on screen is ignored.
+
 ## Views
 
 | View | Tool | What it shows |
 |---|---|---|
-| `ui://vibetraining/rest-timer/v4` | `render_rest_timer` | The rest since the last logged set: a countdown while `resting`, time over the target when `ready`, the seconds rested once `stopped`, the next exercise in a `superset`, and nothing running when `none` or `idle`. Below it, the next set, with a picker to switch to any exercise of today's plan (shown with its progress, such as "Chest press · 2/3"; without a plan, the exercises done today) and a "2/3 sets done" line (weight and reps prefilled from the last set of the chosen exercise today, editable, with an optional RPE of 7 to 10 and a warm-up box) and the last set (editable). |
+| `ui://vibetraining/rest-timer/v5` | `render_rest_timer` | The rest since the last logged set: a countdown while `resting`, time over the target when `ready`, the seconds rested once `stopped`, the next exercise in a `superset`, and nothing running when `none` or `idle`. Below it, the next set, with a picker to switch to any exercise of today's plan (shown with its progress, such as "Chest press · 2/3"; without a plan, the exercises done today) and a "2/3 sets done" line (weight and reps prefilled from the last set of the chosen exercise today, editable, with an optional RPE of 7 to 10 and a warm-up box) and the last set (editable). |
 
 The view's buttons call the same tools the agent uses, so the person's
 approval mode decides each one, and the view says when a write waits on the
@@ -97,7 +111,7 @@ npm run build         # writes internal/mcpsrv/apps/*.html
 npm run check:bundle  # fails when a committed file is stale (CI runs it)
 ```
 
-The rest timer is 654 KiB (145 KiB gzipped). zod, which the SDK imports
+The rest timer is 674 KiB (152 KiB gzipped). zod, which the SDK imports
 whole, is 444 KiB of that. How often each host reads the resource again is
 not measured yet.
 
@@ -119,8 +133,11 @@ not measured yet.
    (`TestEveryToolHasAnIsolationCase` fails without one), and test the
    resource and the text as `apps_test.go` does.
 
-Change a view's behavior in a way an open chat would misread, and the URI
-moves to `/v2`. Hosts may cache a resource by URI.
+Change a view's behavior in a way an open chat would misread, or in a way its
+cached HTML must not keep, and the URI moves to the next version. Hosts may
+cache a resource by URI. Add the old URI to `retiredAppURIs`, or chats that
+still hold it get "Resource not found" and no view, and keep the new view able
+to read results from the old one.
 
 ## Testing in a host
 
@@ -129,7 +146,9 @@ MIME and contents, the text fallback, isolation between people, and the
 timer model. Whether a host actually renders a view can only be checked in
 that host, on a real authenticated connection:
 
-1. Deploy, then connect the chat to `https://training.fullfran.com/mcp`.
+1. Deploy, then connect the chat to `https://training.fullfran.com/mcp`. On an
+   existing ChatGPT connection, select **Refresh** at
+   [chatgpt.com/plugins](https://chatgpt.com/plugins) and start a new chat.
 2. Log a set from the chat and ask for the rest timer. The view should show
    the remaining time, not the full target, when asked some seconds later.
 3. Change the target in the phone app, return to the chat, and press Refresh.

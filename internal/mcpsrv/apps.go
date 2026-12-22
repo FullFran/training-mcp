@@ -23,8 +23,43 @@ import (
 
 const (
 	appMIMEType  = "text/html;profile=mcp-app"
-	restTimerURI = "ui://vibetraining/rest-timer/v4"
+	restTimerURI = "ui://vibetraining/rest-timer/v5"
 )
+
+// retiredAppURIs maps every URI a view was deployed under to its current one.
+// A host keeps the tool list, and the URI in it, until the person refreshes the
+// connection (ChatGPT) or opens a new chat, so an old URI must keep answering:
+// without it, moving a view to a new version leaves those chats with no view.
+// Add the old URI here whenever a view's URI moves.
+var retiredAppURIs = map[string]string{
+	"ui://vibetraining/rest-timer/v1": restTimerURI,
+	"ui://vibetraining/rest-timer/v2": restTimerURI,
+	"ui://vibetraining/rest-timer/v4": restTimerURI,
+}
+
+// serveRetiredAppURIs answers resources/read of a retired URI with the current
+// view, labelled with the URI that was asked for. Retired URIs are not listed.
+func serveRetiredAppURIs(next mcp.MethodHandler) mcp.MethodHandler {
+	return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
+		read, ok := req.(*mcp.ReadResourceRequest)
+		if !ok || read.Params == nil {
+			return next(ctx, method, req)
+		}
+		asked := read.Params.URI
+		current, retired := retiredAppURIs[asked]
+		if !retired {
+			return next(ctx, method, req)
+		}
+		read.Params.URI = current
+		result, err := next(ctx, method, req)
+		if out, ok := result.(*mcp.ReadResourceResult); ok && err == nil {
+			for _, content := range out.Contents {
+				content.URI = asked
+			}
+		}
+		return result, err
+	}
+}
 
 //go:embed apps/rest-timer.html
 var restTimerHTML string
@@ -238,6 +273,7 @@ func clock(seconds int) string {
 }
 
 func addApps(s *mcp.Server, service training.ServiceFor) {
+	s.AddReceivingMiddleware(serveRetiredAppURIs)
 	s.AddResource(&mcp.Resource{
 		URI:         restTimerURI,
 		Name:        "rest-timer",
