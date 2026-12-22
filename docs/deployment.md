@@ -51,7 +51,7 @@ pull request and on every push to `main`:
 - `image`: strips group and other permissions from the checkout
   (`chmod -R go-rwx .`) to reproduce the server's umask, builds the image,
   boots it with a throwaway bearer token and no volume, waits up to 30 s for
-  `GET /health` to answer `{"status":"ok"}`, checks that `/mcp` refuses a
+  `GET /health` to answer `"status":"ok"` with the checked-out commit, checks that `/mcp` refuses a
   request without a token, and checks that `/data/training.db` was created as
   a SQLite file. It then runs the coach engine in the image (Node and the Pi
   SDK must load and report Pi 1.5.2) and boots a second container with
@@ -64,11 +64,18 @@ a rule to follow, not one GitHub enforces.
 
 ## What is deployed
 
-The application does not report its own version: `/health` only says that it
-is up. The deployed commit is the one the deploy agent last recorded, and the
-agent logs every deploy with its commit. Read both on the server as described
-in the infra repository. When the agent is healthy, the deployed commit is the
-head of `main` within a few minutes of a merge.
+`GET /health` reports the commit the running image was built from:
+
+```sh
+curl -s https://training.fullfran.com/health
+# {"status":"ok","commit":"<40-character hash>"}
+```
+
+The Dockerfile reads it from the checkout's `.git/HEAD`. When it cannot, the
+build still succeeds and `/health` leaves `commit` out. The deploy agent also
+records the last commit it deployed and logs every deploy; read both on the
+server as described in the infra repository. When the agent is healthy, the
+deployed commit is the head of `main` within a few minutes of a merge.
 
 ## Rolling back
 

@@ -67,6 +67,10 @@ func WarningIfDisabled(disabled bool, logger *log.Logger) {
 	}
 }
 
+// Commit is the git commit the binary was built from. The Dockerfile sets it
+// with -ldflags; it stays empty in any other build, and /health then omits it.
+var Commit string
+
 // Routes serves /mcp behind the static token and /health. No other path exists.
 func Routes(mcp http.Handler, authDisabled bool, token string) http.Handler {
 	return RoutesWithOAuth(mcp, authDisabled, token, nil)
@@ -118,7 +122,10 @@ func RoutesWithEngine(mcp http.Handler, authDisabled bool, token string, oauth *
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
+		json.NewEncoder(w).Encode(struct {
+			Status string `json:"status"`
+			Commit string `json:"commit,omitempty"`
+		}{"ok", Commit})
 	})
 	return mux
 }
