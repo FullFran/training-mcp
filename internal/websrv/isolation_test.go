@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"sort"
 	"strings"
@@ -53,6 +54,8 @@ type webWorld struct {
 	conflict string
 	// bodyweight is the date of the owner's bodyweight entry.
 	bodyweight string
+	// assessment is the owner's body assessment.
+	assessment string
 }
 
 func webHandler(t *testing.T, services *training.Services, userID int64) http.Handler {
@@ -169,8 +172,13 @@ func newWebWorld(t *testing.T) webWorld {
 	if _, err = owner.LogBodyweight(ctx, training.BodyweightInput{Date: "2026-08-07", Weight: 81.5, Unit: training.UnitKG}); err != nil {
 		t.Fatal(err)
 	}
+	measured, err := owner.LogBodyMeasurements(ctx, training.BodyLogInput{Key: "medidas", Date: "2026-08-07", Context: training.BodyContext{Note: secretMemory},
+		Sites: []training.BodySiteInput{{Kind: "skinfold", Site: "abdominal", Unit: "mm", Values: []float64{17}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
 	return webWorld{
-		db: db, owner: webHandler(t, services, 1), second: webHandler(t, services, 2),
+		assessment: itoa(measured.Assessment.ID), db: db, owner: webHandler(t, services, 1), second: webHandler(t, services, 2),
 		set: itoa(set.ID), session: itoa(session.ID), plan: itoa(plan.ID), proposal: itoa(proposal.ID), accepted: itoa(accepted.ID), rule: itoa(rule),
 		memory: itoa(memory.Memory.ID), conflict: itoa(rival.Candidates[0].RelationID),
 		bodyweight: "2026-08-07",
@@ -183,7 +191,7 @@ func dumpDatabase(t *testing.T, db *sql.DB) string {
 	for _, table := range []string{"users", "sessions", "sets", "plans", "plan_items", "session_items", "session_feedback",
 		"exercise_notes", "exercise_groups", "volume_landmarks", "idempotency_keys",
 		"proposals", "answer_rules", "decision_records", "agent_permissions", "coach_memory", "coach_memory_revisions", "coach_memory_relations",
-		"imports", "imported_sets", "import_exercise_map", "bodyweight"} {
+		"imports", "imported_sets", "import_exercise_map", "bodyweight", "body_assessments", "body_readings", "body_estimates"} {
 		rows, err := db.Query(`SELECT * FROM ` + table + ` ORDER BY rowid`)
 		if err != nil {
 			t.Fatal(err)
@@ -318,6 +326,15 @@ var webRoutes = map[string]func(*testing.T){
 		`bodyweight WHERE user_id=2 AND date='2026-08-07' AND weight_kg=70`),
 	"POST /bodyweight/delete": idRoute(func(w webWorld) string { return w.bodyweight }, func(date string) (string, url.Values) {
 		return "/bodyweight/delete", url.Values{"date": {date}}
+	}),
+	"POST /body": writeRoute("/body", url.Values{"key": {"k"}, "date": {"2026-08-07"}, "r.skinfold.triceps": {"11"}},
+		`body_readings WHERE user_id=2 AND site='triceps' AND value=11`),
+	"GET /body/{id}": testMeasurePageTreatsAnotherUsersIDAsMissing,
+	"POST /body/{id}/update": idRoute(func(w webWorld) string { return w.assessment }, func(id string) (string, url.Values) {
+		return "/body/" + id + "/update", url.Values{"date": {"2026-08-07"}, "note": {"robada"}}
+	}),
+	"POST /body/{id}/delete": idRoute(func(w webWorld) string { return w.assessment }, func(id string) (string, url.Values) {
+		return "/body/" + id + "/delete", url.Values{}
 	}),
 	"POST /s/{id}/notes": idRoute(func(w webWorld) string { return w.session }, func(id string) (string, url.Values) {
 		return "/s/" + id + "/notes", url.Values{"notes": {"robadas"}}
@@ -577,13 +594,17 @@ func pageRoute(path, marker string) func(*testing.T) {
 		}
 		defer store.Close()
 		empty := webHandler(t, training.NewServices(store, webClock), 1)
+		// A form's one-time key differs on every load.
+		body := func(w *httptest.ResponseRecorder) string {
+			return measureKey.ReplaceAllString(w.Body.String(), "")
+		}
 		got := get(t, world.second, base+path)
 		want := get(t, empty, base+path)
-		if got.Code != want.Code || got.Body.String() != want.Body.String() {
+		if got.Code != want.Code || body(got) != body(want) {
 			t.Fatalf("beside the owner: %d\n%s\non an empty database: %d\n%s", got.Code, got.Body, want.Code, want.Body)
 		}
-		owner := get(t, world.owner, base+path).Body.String()
-		if owner == got.Body.String() {
+		owner := body(get(t, world.owner, base+path))
+		if owner == body(got) {
 			t.Fatalf("the owner sees the same as a user with no data, so this proves nothing:\n%s", owner)
 		}
 		if marker != "" && !strings.Contains(owner, marker) {

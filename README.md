@@ -50,6 +50,9 @@ Everything below is optional; logging sets works the same without it.
 - **Bodyweight and session notes:** one bodyweight entry a day and free notes
   on a session, with no target or verdict. See
   [Session context](docs/tools.md#session-context).
+- **Body measurements:** skinfolds and circumferences built up over several
+  messages or in the app, with medians, changes over time and sourced estimates
+  kept apart. See [Body measurements](docs/tools.md#body-measurements).
 - **Skills on demand:** training-theory guidance the assistant loads only when
   it needs it. See [Skills](docs/skills.md).
 - **Evidence search:** a curated library of training-science sources, searched
@@ -238,7 +241,9 @@ shared with the MCP tools and cannot drift apart.
   **Cuerpo**: an optional form for today's bodyweight (one entry a day; saving
   the day again replaces it), the last 90 days' numbers and the recent entries,
   each deletable; Historial then sets each week's mean bodyweight beside its
-  volume. Measurements are not recorded. A session's page edits its notes.
+  volume. **Medidas**, below it, records skinfolds and circumferences, lists the
+  recent assessments (each opens to correct or delete it) and shows the change
+  of each measure. A session's page edits its notes.
   The old `/history` URL redirects here.
 - **Tú** holds the profile and the coach's memory, connectors, model, account
   and conversations (kept 90 days), **Ejercicios** (every exercise with its

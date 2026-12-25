@@ -1,6 +1,7 @@
 package websrv
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"github.com/fullfran/training-mcp/internal/training"
@@ -460,6 +461,42 @@ var summaries = map[string]func(json.RawMessage, string) string{
 		}
 		return fmt.Sprintf("Fusionar los recuerdos %s en «%s»: %s", strings.Join(ids, ", "), in.Title, in.Body)
 	}),
+	"log_body_measurements": summary(func(in bodyReadingsPayload) string {
+		if len(in.Readings) == 0 {
+			return ""
+		}
+		text := "Apuntar medidas"
+		if in.Date != "" {
+			text += " del " + in.Date
+		}
+		return text + ": " + in.text()
+	}),
+	"correct_body_measurements": summary(func(in bodyReadingsPayload) string {
+		if len(in.Readings) == 0 {
+			return "Corregir los datos de una medición corporal"
+		}
+		return "Corregir medidas: " + in.text()
+	}),
+	"save_body_estimate": summary(func(in struct {
+		Metric  string  `json:"metric"`
+		Value   float64 `json:"value"`
+		Method  string  `json:"method"`
+		Version string  `json:"formula_version"`
+	}) string {
+		if in.Metric == "" {
+			return ""
+		}
+		return fmt.Sprintf("Guardar estimación: %s %s %s (%s, %s)", strings.ToLower(cmp.Or(metricLabels[in.Metric], in.Metric)), formatNumber(in.Value),
+			training.BodyMetricUnit(in.Metric), cmp.Or(methodLabels[in.Method], in.Method), in.Version)
+	}),
+	"delete_body_measurements": summary(func(in struct {
+		EstimateID int64 `json:"estimate_id"`
+	}) string {
+		if in.EstimateID > 0 {
+			return "Borrar una estimación corporal"
+		}
+		return "Borrar una medición corporal entera"
+	}),
 	"correct_lb_sets": summary(func(in struct {
 		SetIDs []int64 `json:"set_ids"`
 	}) string {
@@ -480,4 +517,28 @@ var summaries = map[string]func(json.RawMessage, string) string{
 		}
 		return fmt.Sprintf("Descanso objetivo: %d:%02d", in.RestSeconds/60, in.RestSeconds%60)
 	}),
+}
+
+// bodyReadingsPayload is the readings of a measurements proposal.
+type bodyReadingsPayload struct {
+	Date     string `json:"date"`
+	Readings []struct {
+		Kind   string    `json:"kind"`
+		Site   string    `json:"site"`
+		Side   string    `json:"side"`
+		Values []float64 `json:"values"`
+	} `json:"readings"`
+}
+
+func (in bodyReadingsPayload) text() string {
+	parts := make([]string, len(in.Readings))
+	for i, r := range in.Readings {
+		parts[i] = strings.ToLower(trendKind(r.Kind) + measureLabel(r.Kind, r.Site, r.Side))
+		if len(r.Values) == 0 {
+			parts[i] += ", quitar"
+		} else {
+			parts[i] += " " + joinReadings(r.Values) + " " + training.BodyUnit(r.Kind)
+		}
+	}
+	return strings.Join(parts, "; ")
 }

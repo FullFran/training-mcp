@@ -45,6 +45,11 @@ var actionLabels = map[string]string{
 	"memory.consolidate":      "Fusionar recuerdos",
 	"bodyweight.log":          "Registrar peso corporal",
 	"bodyweight.delete":       "Borrar peso corporal",
+	"body.log":                "Registrar medidas corporales",
+	"body.correct":            "Corregir medidas corporales",
+	"body.reading.remove":     "Quitar medidas corporales",
+	"body.estimate.save":      "Guardar estimación corporal",
+	"body.delete":             "Borrar medidas corporales",
 	"session.notes.set":       "Guardar notas de la sesión",
 	"session.notes.remove":    "Borrar notas de la sesión",
 	training.UndoAction:       "Deshacer",
@@ -370,6 +375,9 @@ var undoRows = map[string]string{
 	"coach_memory_revisions": "un recuerdo",
 	"coach_memory_relations": "una relación entre recuerdos",
 	"bodyweight":             "un registro de peso corporal",
+	"body_assessments":       "una medición corporal",
+	"body_readings":          "una medida corporal",
+	"body_estimates":         "una estimación corporal",
 }
 
 // undoRefusal explains why an undo was refused.
