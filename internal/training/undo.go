@@ -43,7 +43,8 @@ const (
 // Table names the kind of row in the way: sets, sessions, plans, plan_items,
 // session_items, session_feedback, exercise_notes, exercise_groups,
 // volume_landmarks, users (the rest target), idempotency_keys, imported_sets,
-// coach_memory, coach_memory_revisions, coach_memory_relations or bodyweight.
+// coach_memory, coach_memory_revisions, coach_memory_relations, bodyweight,
+// body_assessments, body_readings or body_estimates.
 type UndoConflict struct {
 	Reason string
 	Table  string
