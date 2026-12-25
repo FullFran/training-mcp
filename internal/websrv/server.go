@@ -126,6 +126,8 @@ type pageData struct {
 	CSRF string
 	// LbFix is the correction of past sets typed in lb but stored as kg.
 	LbFix LbFixData
+	// Measure is one body assessment on its own page.
+	Measure MeasurePage
 	// Unit is the person's default weight unit, "kg" or "lb"; every weight
 	// shown on the page is in it. Empty is filled in by render.
 	Unit string
@@ -456,6 +458,10 @@ func (s *Server) routes() {
 	s.handle("GET "+b+"/sw.js", s.serviceWorker)
 	s.handle("POST "+b+"/bodyweight", s.logBodyweight)
 	s.handle("POST "+b+"/bodyweight/delete", s.deleteBodyweight)
+	s.handle("POST "+b+"/body", s.logMeasures)
+	s.handle("GET "+b+"/body/{id}", s.measurePage)
+	s.handle("POST "+b+"/body/{id}/update", s.updateMeasure)
+	s.handle("POST "+b+"/body/{id}/delete", s.deleteMeasure)
 	s.handle("POST "+b+"/s/{id}/notes", s.saveSessionNotes)
 	s.handle("GET "+b+"/blocks", s.blocksPage)
 	s.handle("POST "+b+"/blocks/goal", s.saveGoal)

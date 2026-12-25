@@ -30,6 +30,8 @@ type toolIDs struct {
 	fingerprint       string
 	// goal, block and microcycle are periodization's: a planned block.
 	goal, block, microcycle int64
+	// assessment is a body assessment.
+	assessment int64
 }
 
 // isolationCase says how one tool is called. Tools addressed by an id must answer
@@ -183,6 +185,17 @@ var isolationCases = map[string]isolationCase{
 	}},
 	"bodyweight_history": {args: noArgs},
 	"delete_bodyweight":  {byID: true, args: func(toolIDs) map[string]any { return map[string]any{"date": isolationDay} }},
+	"log_body_measurements": {byID: true, args: func(id toolIDs) map[string]any {
+		return map[string]any{"idempotency_key": "ajena", "assessment_id": id.assessment, "readings": []map[string]any{{"kind": "skinfold", "site": "triceps", "unit": "mm", "values": []float64{9}}}}
+	}},
+	"correct_body_measurements": {byID: true, args: func(id toolIDs) map[string]any {
+		return map[string]any{"assessment_id": id.assessment, "note": "robada"}
+	}},
+	"body_measurement_history": {args: noArgs},
+	"save_body_estimate": {byID: true, args: func(id toolIDs) map[string]any {
+		return map[string]any{"assessment_id": id.assessment, "metric": "body_fat_pct", "value": 15, "method": "device", "formula_version": "x", "provenance": "x"}
+	}},
+	"delete_body_measurements": {byID: true, args: func(id toolIDs) map[string]any { return map[string]any{"assessment_id": id.assessment} }},
 	"set_session_notes": {byID: true, args: func(id toolIDs) map[string]any {
 		return map[string]any{"session_id": id.session, "notes": "suyas"}
 	}},
@@ -283,6 +296,10 @@ func newIsolationWorld(t *testing.T) isolationWorld {
 	if _, err = owner.LogBodyweight(ctx, training.BodyweightInput{Date: isolationDay, Weight: 81.5, Unit: "kg"}); err != nil {
 		t.Fatal(err)
 	}
+	measured, err := owner.LogBodyMeasurements(ctx, training.BodyLogInput{Key: "medidas", Date: isolationDay, Sites: []training.BodySiteInput{{Kind: "skinfold", Site: "abdominal", Unit: "mm", Values: []float64{17, 18}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
 	merge, err := owner.PreviewConsolidation(ctx, training.ConsolidationInput{MemoryIDs: []int64{memory.Memory.ID, sibling.Memory.ID}, Title: "fusion", Body: "fusion"})
 	if err != nil {
 		t.Fatal(err)
@@ -309,7 +326,7 @@ func newIsolationWorld(t *testing.T) isolationWorld {
 		second:       mustConnect(t, New(only(services.ForUser(2))).Handler()),
 		ids: toolIDs{session: session.ID, set: set.ID, plan: plan.ID, memory: memory.Memory.ID,
 			sibling: sibling.Memory.ID, relation: sibling.Candidates[0].RelationID, fingerprint: merge.Fingerprint,
-			goal: period.goal, block: period.block, microcycle: period.microcycle},
+			goal: period.goal, block: period.block, microcycle: period.microcycle, assessment: measured.Assessment.ID},
 	}
 }
 
@@ -317,7 +334,7 @@ func dumpTables(t *testing.T, db *sql.DB, where map[string]string) string {
 	t.Helper()
 	tables := []string{"users", "sessions", "sets", "plans", "plan_items", "session_items", "session_feedback",
 		"exercise_notes", "exercise_groups", "volume_landmarks", "idempotency_keys", "coach_memory", "coach_memory_revisions", "coach_memory_relations",
-		"exercise_library_entries", "exercise_aliases", "bodyweight",
+		"exercise_library_entries", "exercise_aliases", "bodyweight", "body_assessments", "body_readings", "body_estimates",
 		"goals", "blocks", "block_microcycles", "block_rotations"}
 	var out strings.Builder
 	for _, table := range tables {
@@ -364,6 +381,9 @@ var ownersRows = map[string]string{
 	"exercise_library_entries": `WHERE user_id=1`,
 	"exercise_aliases":         `WHERE user_id=1`,
 	"bodyweight":               `WHERE user_id=1`,
+	"body_assessments":         `WHERE user_id=1`,
+	"body_readings":            `WHERE user_id=1`,
+	"body_estimates":           `WHERE user_id=1`,
 	"goals":                    `WHERE user_id=1`,
 	"blocks":                   `WHERE user_id=1`,
 	"block_microcycles":        `WHERE user_id=1`,
@@ -380,7 +400,7 @@ func answer(t *testing.T, result *mcp.CallToolResult) string {
 }
 
 func TestEveryToolIsIsolatedBetweenUsers(t *testing.T) {
-	missing := toolIDs{session: missingToolID, set: missingToolID, plan: missingToolID, memory: missingToolID, sibling: missingToolID + 1, relation: missingToolID, fingerprint: "absent", goal: missingToolID, block: missingToolID, microcycle: missingToolID}
+	missing := toolIDs{session: missingToolID, set: missingToolID, plan: missingToolID, memory: missingToolID, sibling: missingToolID + 1, relation: missingToolID, fingerprint: "absent", goal: missingToolID, block: missingToolID, microcycle: missingToolID, assessment: missingToolID}
 	for name, tc := range isolationCases {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

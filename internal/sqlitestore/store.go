@@ -305,24 +305,13 @@ func (s *userStore) LogSets(ctx context.Context, in training.LogSetsRecord) (tra
 		return training.LogSetsResult{}, err
 	}
 	defer tx.Rollback()
-	res, err := tx.ExecContext(ctx, `INSERT INTO idempotency_keys(user_id,key,fingerprint,response,created_at) VALUES (?,?,?,'',CURRENT_TIMESTAMP) ON CONFLICT(user_id,key) DO NOTHING`, s.userID, in.Key, in.Fingerprint)
+	stored, replayed, err := s.claimKey(ctx, tx, in.Key, in.Fingerprint)
 	if err != nil {
 		return training.LogSetsResult{}, err
 	}
-	inserted, err := res.RowsAffected()
-	if err != nil {
-		return training.LogSetsResult{}, err
-	}
-	if inserted == 0 {
-		var fingerprint, response string
-		if err = tx.QueryRowContext(ctx, `SELECT fingerprint,response FROM idempotency_keys WHERE user_id=? AND key=?`, s.userID, in.Key).Scan(&fingerprint, &response); err != nil {
-			return training.LogSetsResult{}, err
-		}
-		if fingerprint != in.Fingerprint {
-			return training.LogSetsResult{}, training.ErrIdempotencyConflict
-		}
+	if replayed {
 		var out training.LogSetsResult
-		if err = json.Unmarshal([]byte(response), &out); err != nil {
+		if err = json.Unmarshal([]byte(stored), &out); err != nil {
 			return training.LogSetsResult{}, err
 		}
 		out.Replayed = true
@@ -366,14 +355,7 @@ func (s *userStore) LogSets(ctx context.Context, in training.LogSetsRecord) (tra
 			return training.LogSetsResult{}, err
 		}
 	}
-	response, err := json.Marshal(out)
-	if err != nil {
-		return training.LogSetsResult{}, err
-	}
-	if _, err = tx.ExecContext(ctx, `UPDATE idempotency_keys SET response=? WHERE user_id=? AND key=?`, string(response), s.userID, in.Key); err != nil {
-		return training.LogSetsResult{}, err
-	}
-	if _, err = tx.ExecContext(ctx, `DELETE FROM idempotency_keys WHERE created_at < datetime('now','-30 days')`); err != nil {
+	if err = s.finishKey(ctx, tx, in.Key, out); err != nil {
 		return training.LogSetsResult{}, err
 	}
 	if err = tx.Commit(); err != nil {
@@ -381,6 +363,43 @@ func (s *userStore) LogSets(ctx context.Context, in training.LogSetsRecord) (tra
 	}
 	return out, nil
 }
+
+// claimKey takes an idempotency key inside a write transaction. A key already
+// recorded returns its stored response with replayed true, or
+// ErrIdempotencyConflict when it named another request.
+func (s *userStore) claimKey(ctx context.Context, tx *sql.Tx, key, fingerprint string) (response string, replayed bool, err error) {
+	res, err := tx.ExecContext(ctx, `INSERT INTO idempotency_keys(user_id,key,fingerprint,response,created_at) VALUES (?,?,?,'',CURRENT_TIMESTAMP) ON CONFLICT(user_id,key) DO NOTHING`, s.userID, key, fingerprint)
+	if err != nil {
+		return "", false, err
+	}
+	inserted, err := res.RowsAffected()
+	if err != nil || inserted > 0 {
+		return "", false, err
+	}
+	var recorded string
+	if err = tx.QueryRowContext(ctx, `SELECT fingerprint,response FROM idempotency_keys WHERE user_id=? AND key=?`, s.userID, key).Scan(&recorded, &response); err != nil {
+		return "", false, err
+	}
+	if recorded != fingerprint {
+		return "", false, training.ErrIdempotencyConflict
+	}
+	return response, true, nil
+}
+
+// finishKey stores a claimed key's result for its retries and drops the keys
+// older than 30 days.
+func (s *userStore) finishKey(ctx context.Context, tx *sql.Tx, key string, result any) error {
+	response, err := json.Marshal(result)
+	if err != nil {
+		return err
+	}
+	if _, err = tx.ExecContext(ctx, `UPDATE idempotency_keys SET response=? WHERE user_id=? AND key=?`, string(response), s.userID, key); err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, `DELETE FROM idempotency_keys WHERE created_at < datetime('now','-30 days')`)
+	return err
+}
+
 func (s *userStore) UpdateSet(ctx context.Context, id int64, p training.SetPatch) (training.Set, float64, error) {
 	defer s.writing(ctx)()
 	tx, err := s.db.BeginTx(ctx, nil)

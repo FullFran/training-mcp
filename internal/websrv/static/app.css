@@ -1989,17 +1989,45 @@ body.coach-open .plan-today { display: none; }
 .body-form, .notes-form { display: grid; gap: 12px; margin-bottom: 14px; }
 .body-form h2 { margin: 0; font-size: 20px; }
 .body-fields { display: grid; grid-template-columns: 1fr auto 1.3fr; gap: 10px; align-items: end; }
-.body-form input[type="date"], .notes-form textarea {
+.body-form input[type="date"], .body-form input[type="time"], .body-form textarea, .notes-form textarea {
   box-sizing: border-box; width: 100%; min-height: var(--tap); padding: 8px 12px; font: inherit; font-size: 16px;
   border-radius: 12px; border: 1px solid var(--line); background: #10131a; color: var(--text); color-scheme: dark;
 }
-.notes-form textarea { resize: vertical; }
+.body-form textarea, .notes-form textarea { resize: vertical; }
 .body-numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 10px; margin: 12px 0 0; }
 .body-numbers div { display: grid; gap: 2px; }
 .body-numbers dt { font-size: 12px; color: var(--muted); }
 .body-numbers dd { margin: 0; font-weight: 700; }
 .body-list .list-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .body-weeks { margin: 12px 0; }
+.body-form select {
+  width: 100%; min-height: var(--tap); padding: 0 12px; border-radius: 12px; border: 1px solid var(--line);
+  background: #10131a; color: var(--text); font: inherit; font-size: 16px; color-scheme: dark;
+}
+.body-form h3 { margin: 4px 0 0; font-size: 15px; }
+.body-form p { margin: 0; }
+.measure-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 10px; align-items: end; }
+.measure-pair input { width: 100%; min-width: 0; box-sizing: border-box; }
+.measure-more > summary { min-height: var(--tap); display: flex; align-items: center; color: var(--accent); font-weight: 600; cursor: pointer; }
+.measure-more > .field { margin-bottom: 10px; }
+.measure-check { display: flex; align-items: center; gap: 10px; min-height: var(--tap); }
+.measure-check input { width: 22px; height: 22px; accent-color: var(--accent); }
+.measure-card { display: grid; gap: 8px; margin-bottom: 14px; }
+.measure-card p { margin: 0; }
+.measure-values { display: grid; gap: 6px; margin: 0; }
+.measure-values div { display: flex; justify-content: space-between; gap: 12px; }
+.measure-values dt { color: var(--muted); }
+.measure-values dd { margin: 0; text-align: right; font-weight: 600; }
+.measure-values dd .muted { font-weight: 400; }
+.measure-trends { margin-bottom: 14px; }
+.measure-trends table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+.measure-trends th, .measure-trends td { padding: 6px 4px; text-align: right; border-top: 1px solid var(--line); vertical-align: top; }
+.measure-trends th:first-child { text-align: left; font-weight: 600; }
+.measure-trends thead th { color: var(--muted); font-size: 12px; border-top: 0; }
+.measure-trends small { display: block; color: var(--muted); font-size: 11px; }
+@media (prefers-color-scheme: light) {
+  .body-form select, .body-form input[type="date"], .body-form input[type="time"], .body-form textarea, .notes-form textarea { background: #f0f2f6; color-scheme: light; }
+}
 .body-weeks table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
 .body-weeks th, .body-weeks td { padding: 6px 4px; text-align: right; border-top: 1px solid var(--line); }
 .body-weeks th:first-child { text-align: left; font-weight: 600; }

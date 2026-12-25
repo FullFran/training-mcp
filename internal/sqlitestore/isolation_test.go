@@ -23,7 +23,7 @@ var userTables = []string{
 	"exercise_notes", "exercise_groups", "volume_landmarks", "idempotency_keys",
 	"proposals", "answer_rules", "decision_records", "agent_permissions", "coach_memory", "coach_memory_revisions", "coach_memory_relations",
 	"imports", "imported_sets", "import_exercise_map",
-	"exercise_library_entries", "exercise_aliases", "bodyweight",
+	"exercise_library_entries", "exercise_aliases", "bodyweight", "body_assessments", "body_readings", "body_estimates",
 	"goals", "blocks", "block_microcycles", "block_rotations",
 }
 
@@ -53,6 +53,9 @@ var ownedRows = map[string]string{
 	"exercise_library_entries": `SELECT * FROM exercise_library_entries WHERE user_id=? ORDER BY rowid`,
 	"exercise_aliases":         `SELECT * FROM exercise_aliases WHERE user_id=? ORDER BY rowid`,
 	"bodyweight":               `SELECT * FROM bodyweight WHERE user_id=? ORDER BY rowid`,
+	"body_assessments":         `SELECT * FROM body_assessments WHERE user_id=? ORDER BY rowid`,
+	"body_readings":            `SELECT * FROM body_readings WHERE user_id=? ORDER BY rowid`,
+	"body_estimates":           `SELECT * FROM body_estimates WHERE user_id=? ORDER BY rowid`,
 	"goals":                    `SELECT * FROM goals WHERE user_id=? ORDER BY rowid`,
 	"blocks":                   `SELECT * FROM blocks WHERE user_id=? ORDER BY rowid`,
 	"block_microcycles":        `SELECT * FROM block_microcycles WHERE user_id=? ORDER BY rowid`,
@@ -129,6 +132,8 @@ type seeded struct {
 	// sibling is a second fact like memory; relation is pending between them,
 	// conflict is a judged conflict with a third.
 	sibling, relation, conflict int64
+	// assessment is a body assessment with one estimate.
+	assessment, estimate int64
 }
 
 // seedUser gives a user a row of every kind, using the same names for whoever calls it.
@@ -218,7 +223,15 @@ func seedUser(t *testing.T, user training.UserStore, group string) seeded {
 	if err = user.PutBodyweight(ctx, training.Bodyweight{Date: sharedDay, WeightKG: 81.5, Note: "de " + group}); err != nil {
 		t.Fatal(err)
 	}
-	return seeded{session: session.ID, set: set.ID, plan: plan.ID, proposal: pending.ID, claimed: claimed.ID, rule: rule,
+	measured, err := user.LogBodyReadings(ctx, training.BodyLogRecord{Key: "medidas", Fingerprint: "f", Date: sharedDay, Sites: []training.BodySite{training.NewBodySite("skinfold", "abdominal", "", []float64{17, 18})}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	estimate, err := user.PutBodyEstimate(ctx, training.BodyEstimate{AssessmentID: measured.Assessment.ID, Metric: "body_fat_pct", Value: 15, Method: "device", FormulaVersion: "báscula"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return seeded{assessment: measured.Assessment.ID, estimate: estimate.ID, session: session.ID, set: set.ID, plan: plan.ID, proposal: pending.ID, claimed: claimed.ID, rule: rule,
 		memory: memory.Memory.ID, sibling: sibling.Memory.ID, relation: sibling.Candidates[0].RelationID, conflict: third.Candidates[0].RelationID}
 }
 
@@ -372,6 +385,25 @@ var idCases = map[string]func(context.Context, training.UserStore, seeded) (any,
 	"SetSessionNotes": func(c context.Context, u training.UserStore, id seeded) (any, error) {
 		return nil, u.SetSessionNotes(c, id.session, "robadas")
 	},
+	"LogBodyReadings": func(c context.Context, u training.UserStore, id seeded) (any, error) {
+		return u.LogBodyReadings(c, training.BodyLogRecord{Key: "ajena", Fingerprint: "f", AssessmentID: id.assessment, Sites: []training.BodySite{training.NewBodySite("skinfold", "triceps", "", []float64{9})}})
+	},
+	"CorrectBodyAssessment": func(c context.Context, u training.UserStore, id seeded) (any, error) {
+		note := "robada"
+		return u.CorrectBodyAssessment(c, id.assessment, training.BodyPatch{Note: &note})
+	},
+	"BodyAssessment": func(c context.Context, u training.UserStore, id seeded) (any, error) {
+		return u.BodyAssessment(c, id.assessment)
+	},
+	"DeleteBodyAssessment": func(c context.Context, u training.UserStore, id seeded) (any, error) {
+		return nil, u.DeleteBodyAssessment(c, id.assessment)
+	},
+	"PutBodyEstimate": func(c context.Context, u training.UserStore, id seeded) (any, error) {
+		return u.PutBodyEstimate(c, training.BodyEstimate{AssessmentID: id.assessment, Metric: "body_fat_pct", Value: 9, Method: "device", FormulaVersion: "báscula"})
+	},
+	"DeleteBodyEstimate": func(c context.Context, u training.UserStore, id seeded) (any, error) {
+		return nil, u.DeleteBodyEstimate(c, id.assessment, id.estimate)
+	},
 	// Bodyweight is addressed by its date: the owner's day, or a day nobody logged.
 	"DeleteBodyweight": func(c context.Context, u training.UserStore, id seeded) (any, error) {
 		day := sharedDay
@@ -383,7 +415,7 @@ var idCases = map[string]func(context.Context, training.UserStore, seeded) (any,
 }
 
 func TestAnotherUsersIDBehavesExactlyLikeAMissingOne(t *testing.T) {
-	missing := seeded{session: missingID, set: missingID, plan: missingID, proposal: missingID, claimed: missingID, rule: missingID, memory: missingID, sibling: missingID, relation: missingID, conflict: missingID}
+	missing := seeded{assessment: missingID, estimate: missingID, session: missingID, set: missingID, plan: missingID, proposal: missingID, claimed: missingID, rule: missingID, memory: missingID, sibling: missingID, relation: missingID, conflict: missingID}
 	for name, run := range idCases {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -467,6 +499,9 @@ var readCases = map[string]func(context.Context, training.UserStore) (any, error
 	},
 	"Bodyweights": func(c context.Context, u training.UserStore) (any, error) {
 		return u.Bodyweights(c, "2026-01-01", "2026-12-31")
+	},
+	"BodyAssessments": func(c context.Context, u training.UserStore) (any, error) {
+		return u.BodyAssessments(c, "2026-01-01", "2026-12-31")
 	},
 }
 
@@ -641,7 +676,7 @@ func TestEverythingSeededByASecondUserIsTheirs(t *testing.T) {
 	for _, c := range []struct {
 		table string
 		want  int
-	}{{"sessions", 2}, {"plans", 1}, {"exercise_notes", 1}, {"exercise_groups", 1}, {"volume_landmarks", 1}, {"idempotency_keys", 1}} {
+	}{{"sessions", 2}, {"plans", 1}, {"exercise_notes", 1}, {"exercise_groups", 1}, {"volume_landmarks", 1}, {"idempotency_keys", 2}} {
 		var n int
 		if err := store.db.QueryRow(`SELECT COUNT(*) FROM ` + c.table + ` WHERE user_id=2`).Scan(&n); err != nil {
 			t.Fatal(err)

@@ -1,0 +1,111 @@
+{{/* The context and site fields shared by Cuerpo's form and an assessment's
+     page. Dot is a MeasureForm. */}}
+{{define "measure-context"}}
+<div class="measure-pair">
+  <label class="field"><span>Hora</span><input type="time" name="time" value="{{.Time}}"></label>
+  <label class="field"><span>En ayunas</span><select name="fasted">{{if .CanForgetFasted}}<option value="">Sin indicar</option>{{end}}<option value="si"{{if eq .Fasted "si"}} selected{{end}}>Sí</option><option value="no"{{if eq .Fasted "no"}} selected{{end}}>No</option></select></label>
+  <label class="field"><span>Quién midió</span><select name="measured_by"><option value="">Sin indicar</option><option value="self"{{if eq .MeasuredBy "self"}} selected{{end}}>Tú</option><option value="assisted"{{if eq .MeasuredBy "assisted"}} selected{{end}}>Otra persona</option></select></label>
+  <label class="field"><span>Aparato</span><input type="text" name="device" maxlength="120" value="{{.Device}}" placeholder="Plicómetro, cinta…"></label>
+</div>
+<label class="field"><span>Protocolo</span><input type="text" name="protocol" maxlength="120" value="{{.Protocol}}"></label>
+<label class="field"><span>Nota</span><textarea name="note" rows="2" maxlength="500">{{.Note}}</textarea></label>{{range $name, $value := .Was}}
+<input type="hidden" name="was.{{$name}}" value="{{$value}}">{{end}}{{end}}
+
+{{define "measure-side"}}<label class="field"><span>Lado (pliegues, brazo, muslo y gemelo)</span><select name="side"><option value="">Sin indicar</option><option value="left"{{if eq .Side "left"}} selected{{end}}>Izquierdo</option><option value="right"{{if eq .Side "right"}} selected{{end}}>Derecho</option></select></label>{{end}}
+
+{{/* An assessment's page sends back what it showed (was.*); the blank form has none. */}}
+{{define "measure-fields"}}<div class="measure-pair">{{range .}}
+  <label class="field"><span>{{.Label}}</span><input type="text" name="{{.Name}}" inputmode="text" maxlength="120" value="{{.Value}}"></label>{{$name := .Name}}{{with .Was}}<input type="hidden" name="was.{{$name}}" value="{{.}}">{{end}}{{end}}
+</div>{{end}}
+
+{{define "measure-record"}}
+<dl class="measure-values">{{range .Sites}}
+  <div><dt>{{.Label}}</dt><dd class="num">{{.Value}}{{if .Readings}} <span class="muted">({{.Readings}})</span>{{end}}</dd></div>{{end}}
+  <div><dt>Suma de 3 pliegues</dt><dd class="num">{{if .Sum}}{{.Sum}}{{else}}<span class="muted">no disponible: falta {{.Missing}}</span>{{end}}</dd></div>
+</dl>
+{{if .Estimates}}<p class="muted">Estimaciones, no medidas:</p>
+<dl class="measure-values">{{range .Estimates}}
+  <div><dt>{{.Label}} <span class="muted">({{.Source}})</span></dt><dd class="num">{{.Value}}{{if .Stale}} <span class="muted">desactualizada: cambió un dato del que salió</span>{{end}}</dd></div>{{end}}
+</dl>{{end}}{{end}}
+
+{{/* Cuerpo › Medidas. */}}
+{{define "measures"}}{{with .Stats.Body.Measures}}
+<h2 class="section-label" id="medidas">Medidas</h2>
+<form class="card body-form" method="post" action="{{$.Base}}/body" hx-post="{{$.Base}}/body" hx-target="#progress-body" hx-swap="innerHTML" autocomplete="off">{{if $.CSRF}}
+  <input type="hidden" name="csrf_token" value="{{$.CSRF}}">{{end}}
+  <input type="hidden" name="key" value="{{.Form.Key}}">
+  <h2>Añadir medidas</h2>
+  {{if .Error}}<p class="alert" role="alert">{{.Error}}</p>{{end}}
+  <p class="muted">Rellena solo lo que hayas medido. Si repites una lectura, sepáralas con «/»: 9,5 / 10.</p>
+  <label class="field"><span>Fecha</span><input type="date" name="date" value="{{.Form.Date}}" required></label>
+  <details class="measure-more"{{if .Error}} open{{end}}><summary>Pliegues (mm)</summary>{{template "measure-fields" .Form.Folds}}</details>
+  <details class="measure-more"{{if .Error}} open{{end}}><summary>Perímetros (cm)</summary>{{template "measure-fields" .Form.Girths}}</details>
+  <details class="measure-more"{{if .Error}} open{{end}}><summary>Lado y contexto</summary>{{template "measure-side" .Form}}{{template "measure-context" .Form}}
+    <label class="measure-check"><input type="checkbox" name="new" value="1"{{if .Form.New}} checked{{end}}> Medición aparte (otra del mismo día)</label>
+  </details>
+  <button type="submit" class="primary wide">Guardar medidas</button>
+  <p class="muted">Se suman a la medición de ese día. El peso va en su formulario.</p>
+</form>
+{{if .Trends}}
+<section class="chart-card measure-trends" aria-label="Cambios">
+  <div class="chart-head"><strong>Cambios</strong><span class="muted">primera y última vez</span></div>
+  <table>
+    <thead><tr><th scope="col">Medida</th><th scope="col">Primera</th><th scope="col">Última</th><th scope="col">Cambio</th></tr></thead>
+    <tbody>{{range .Trends}}
+      <tr><th scope="row">{{.Label}}</th><td class="num">{{.First}}<small>{{.FirstDate}}</small></td><td class="num">{{.Last}}<small>{{.LastDate}}</small></td><td class="num">{{.Change}}</td></tr>{{end}}
+    </tbody>
+  </table>
+</section>{{end}}
+{{range .Recent}}
+<article class="card measure-card" aria-label="Medición del {{.Date}}">
+  <div class="chart-head"><strong>{{.Date}}</strong><span class="num">{{if .WeightKG}}{{wt .WeightKG}} {{unit}}{{else}}<span class="muted">sin peso ese día</span>{{end}}</span></div>
+  {{if .Context}}<p class="muted">{{.Context}}</p>{{end}}
+  {{template "measure-record" .}}
+  <a class="ghost wide" href="{{$.Base}}/body/{{.ID}}" data-panel data-title="Medición del {{.Date}}">Corregir o borrar</a>
+</article>{{end}}
+{{if .More}}<p class="muted">Aquí salen las últimas; pide las anteriores al coach.</p>{{end}}
+{{end}}{{end}}
+
+{{/* One assessment, pushed from Cuerpo. */}}
+{{define "measure.html"}}<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Medición del {{.Measure.Entry.Date}}</title>
+<meta name="theme-color" content="#0f1115">
+<link rel="manifest" href="{{.Base}}/manifest.webmanifest">
+<link rel="icon" href="{{.Base}}/static/icon-192.png">
+<link rel="stylesheet" href="{{.Base}}/static/app.css">
+</head>
+<body data-base="{{.Base}}" class="pushed">
+<header class="bar back-only">
+  <a class="ghost" href="{{.Base}}/?modo=progreso">‹ Progreso</a>
+</header>
+{{with .Measure}}
+<main class="screen">
+  <header class="screen-head"><h1>Medición</h1><span class="date-chip">{{.Entry.Date}}</span></header>
+  <section class="card measure-card">
+    <div class="chart-head"><strong>Peso del día</strong><span class="num">{{if .Entry.WeightKG}}{{wt .Entry.WeightKG}} {{unit}}{{else}}<span class="muted">sin registrar</span>{{end}}</span></div>
+    {{template "measure-record" .Entry}}
+  </section>
+  <form class="card body-form" method="post" action="{{$.Base}}/body/{{.Entry.ID}}/update" autocomplete="off">{{if $.CSRF}}
+    <input type="hidden" name="csrf_token" value="{{$.CSRF}}">{{end}}
+    <h2>Corregir</h2>
+    {{if .Error}}<p class="alert" role="alert">{{.Error}}</p>{{end}}
+    <p class="muted">Vaciar un campo borra esa medida. Lecturas repetidas, separadas con «/».</p>
+    <label class="field"><span>Fecha</span><input type="date" name="date" value="{{.Form.Date}}" required></label>
+    <h3>Pliegues (mm)</h3>{{template "measure-fields" .Form.Folds}}
+    <h3>Perímetros (cm)</h3>{{template "measure-fields" .Form.Girths}}
+    <details class="measure-more"><summary>Lado de las medidas nuevas</summary>{{template "measure-side" .Form}}</details>
+    <h3>Contexto</h3>{{template "measure-context" .Form}}
+    <button type="submit" class="primary wide">Guardar cambios</button>
+  </form>
+  <form method="post" action="{{$.Base}}/body/{{.Entry.ID}}/delete">{{if $.CSRF}}
+    <input type="hidden" name="csrf_token" value="{{$.CSRF}}">{{end}}
+    <button type="submit" class="ghost wide danger">Borrar esta medición</button>
+  </form>
+</main>
+{{end}}
+</body>
+</html>{{end}}

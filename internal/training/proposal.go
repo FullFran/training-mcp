@@ -160,6 +160,9 @@ var deletingActions = map[string]bool{
 	// set_exercise_note with an empty note deletes the note.
 	"exercise.note.remove": true,
 	"bodyweight.delete":    true,
+	"body.delete":          true,
+	// correct_body_measurements that empties a site or a context field.
+	"body.reading.remove": true,
 	// set_session_notes with empty notes clears them.
 	"session.notes.remove": true,
 	// save_block with a smaller microcycle_count drops microcycles.

@@ -92,6 +92,7 @@ type UserStore interface {
 	// returns ErrNotFound or ErrLbCorrected.
 	CorrectLbSets(context.Context, []LbSet, time.Time) error
 	BodyweightStore
+	BodyStore
 }
 
 // ProposalStore keeps one user's agent proposals and standing answers.

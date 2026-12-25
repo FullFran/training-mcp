@@ -41,6 +41,8 @@ type BodyStats struct {
 	Weeks []BodyWeek
 	// Error says why the last entry was refused.
 	Error string
+	// Measures are the skinfolds and circumferences.
+	Measures MeasureStats
 }
 
 // BodyWeek is one Monday-to-Sunday week. Entries is 0 when no bodyweight was
@@ -58,6 +60,9 @@ func (s *Server) bodyStats(ctx context.Context, svc *training.Service, today tim
 	out := BodyStats{Today: today.Format("2006-01-02")}
 	h, err := svc.BodyweightHistory(ctx, "", out.Today)
 	if err != nil {
+		return out, err
+	}
+	if out.Measures, err = s.measureStats(ctx, svc, out.Today); err != nil {
 		return out, err
 	}
 	out.Summary = h.Summary
