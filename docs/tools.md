@@ -599,6 +599,8 @@ refused: the newer one stays.
 
 What the person ate, the totals of a day, and the daily targets they set
 (#120, migration 037). It is optional: nothing else needs it.
+In the app it is Tú › Comidas, where the person logs, corrects and deletes
+directly.
 
 | Tool | What it does |
 |---|---|

@@ -1,0 +1,173 @@
+{{define "meal-type"}}<label class="field"><span>Tipo</span><select name="type"><option value="">Sin indicar</option>{{$type := .Type}}{{range .Options}}<option value="{{.Value}}"{{if eq .Value $type}} selected{{end}}>{{.Label}}</option>{{end}}</select></label>{{end}}
+
+{{define "meal-numbers"}}<div class="measure-pair">{{range .}}
+  <label class="field"><span>{{.Label}}</span><input type="text" name="{{.Name}}" inputmode="decimal" maxlength="12" value="{{.Value}}"></label>{{end}}
+</div>{{end}}
+
+{{define "meal-units"}}{{$unit := .Unit}}<label class="field"><span>Unidad</span><select name="unit">{{range .Units}}<option{{if eq . $unit}} selected{{end}}>{{.}}</option>{{end}}</select></label>{{end}}
+
+{{/* What a hand-written item has, new or stored. Dot has Name, Amount, Unit,
+     Source, WithFiber and Fields. */}}
+{{define "meal-manual"}}
+<label class="field"><span>Qué</span><input type="text" name="name" maxlength="200" value="{{.Name}}" required></label>
+<div class="measure-pair">
+  <label class="field"><span>Cantidad</span><input type="text" name="amount" inputmode="decimal" maxlength="12" value="{{.Amount}}"></label>
+  <label class="field"><span>Unidad</span><input type="text" name="unit" maxlength="60" value="{{.Unit}}" placeholder="g, plato…"></label>
+</div>
+<p class="muted">Valores de todo lo que comiste, no por 100 g. Deja vacío lo que no sepas.</p>
+{{template "meal-numbers" .Fields}}
+<label class="field"><span>De dónde salen los valores</span><input type="text" name="source" maxlength="200" value="{{.Source}}" placeholder="Etiqueta, carta…"></label>
+<label class="measure-check"><input type="checkbox" name="with_fiber" value="1"{{if .WithFiber}} checked{{end}}> Los hidratos ya cuentan la fibra</label>{{end}}
+
+{{define "meal-approximate"}}<label class="measure-check"><input type="checkbox" name="approximate" value="1"{{if .}} checked{{end}}> Es aproximado</label>{{end}}
+
+{{define "meal-head"}}
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Comidas</title>
+<meta name="theme-color" content="#0f1115">
+<link rel="manifest" href="{{.Base}}/manifest.webmanifest">
+<link rel="icon" href="{{.Base}}/static/icon-192.png">
+<link rel="stylesheet" href="{{.Base}}/static/app.css">{{end}}
+
+{{/* Comidas, opened from Tú: a day's meals, its totals, and the form to add. */}}
+{{define "meals.html"}}<!doctype html>
+<html lang="es">
+<head>{{template "meal-head" .}}</head>
+<body data-base="{{.Base}}" class="pushed">
+<header class="bar back-only"><a class="ghost" href="{{.Base}}/?modo=tu">‹ Tú</a></header>
+{{with .Meals}}
+<main class="screen">
+  <header class="screen-head"><h1>Comidas</h1><span class="date-chip">{{.Date}}</span></header>
+  {{if .Error}}<p class="alert" role="alert">{{.Error}}</p>{{end}}
+  <nav class="meal-days" aria-label="Día">
+    <a class="ghost" href="{{$.Base}}/meals?fecha={{.Prev}}">‹ Anterior</a>
+    {{if .Next}}<a class="ghost" href="{{$.Base}}/meals?fecha={{.Next}}">Siguiente ›</a>{{end}}
+  </nav>
+
+  <section class="card measure-card" aria-label="Total del día">
+    <strong>Total del día</strong>
+    {{if .Logged}}<dl class="measure-values">{{range .Totals}}
+      <div><dt>{{.Label}}</dt><dd class="num">{{.Total}}{{if .Target}} <span class="muted">({{.Target}})</span>{{end}}</dd></div>{{end}}
+    </dl>{{range .Warnings}}
+    <p class="muted">{{.}}</p>{{end}}{{else}}<p class="muted">Sin comidas registradas. No es lo mismo que no haber comido.</p>{{end}}
+  </section>
+
+  {{range .Meals}}
+  <article class="card measure-card" aria-label="{{.Title}}">
+    <strong>{{.Title}}</strong>
+    <ul class="meal-items">{{range .Items}}
+      <li><strong>{{.Name}}</strong> <span class="num">{{.Portion}}</span><small class="muted">{{.Values}}{{if .Source}} · {{.Source}}{{end}}</small></li>{{end}}
+    </ul>
+    {{if .Note}}<p class="muted meal-note">{{.Note}}</p>{{end}}
+    <a class="ghost wide" href="{{$.Base}}/meals/{{.ID}}">Corregir o borrar</a>
+  </article>{{end}}
+
+  {{$date := .Date}}{{$meals := .Meals}}{{with .Add}}{{$meal := .Meal}}
+  <section class="card body-form" id="anadir">
+    <h2>Añadir</h2>
+    {{if or .Food .Manual}}
+    <form class="body-form" method="post" action="{{$.Base}}/meals" autocomplete="off">{{if $.CSRF}}
+      <input type="hidden" name="csrf_token" value="{{$.CSRF}}">{{end}}
+      <input type="hidden" name="key" value="{{.Key}}">
+      <input type="hidden" name="date" value="{{$date}}">
+      {{if .Food}}<input type="hidden" name="food_id" value="{{.Food.ID}}">
+      <p><strong>{{.Food.Name}}</strong><br><small class="muted">{{.Food.Detail}}</small></p>
+      <div class="measure-pair">
+        <label class="field"><span>Cantidad</span><input type="text" name="amount" inputmode="decimal" maxlength="12" value="{{.Amount}}"></label>
+        {{template "meal-units" .}}
+      </div>
+      <p class="muted">Si no sabes la cantidad, déjala vacía: queda apuntado sin valores.</p>
+      {{else}}{{template "meal-manual" .}}{{end}}
+      {{template "meal-approximate" .Approximate}}
+      {{if $meals}}<label class="field"><span>Dónde</span><select name="meal"><option value="">Comida nueva</option>{{range $meals}}<option value="{{.ID}}"{{if eq (printf "%d" .ID) $meal}} selected{{end}}>{{.Title}}{{range $i, $it := .Items}}{{if lt $i 2}}{{if $i}}, {{else}}: {{end}}{{$it.Name}}{{end}}{{end}}</option>{{end}}</select></label>{{end}}
+      <details class="measure-more"{{if or .Type .Time (not $meals)}} open{{end}}><summary>Tipo y hora de la comida nueva</summary>
+        <div class="measure-pair">{{template "meal-type" (mealType .Type $.MealTypes)}}
+        <label class="field"><span>Hora</span><input type="time" name="time" value="{{.Time}}"></label></div>
+      </details>
+      <button type="submit" class="primary wide">Guardar</button>
+    </form>
+    <a class="ghost wide" href="{{$.Base}}/meals?fecha={{$date}}&amp;comida={{$meal}}#anadir">Buscar otro alimento</a>
+    {{else}}
+    <form class="body-form" method="get" action="{{$.Base}}/meals#anadir" role="search">
+      <input type="hidden" name="fecha" value="{{$date}}"><input type="hidden" name="comida" value="{{$meal}}">
+      <label class="field"><span>Buscar un alimento</span><input type="text" enterkeyhint="search" name="q" maxlength="200" value="{{.Query}}" placeholder="Arroz blanco cocido" required></label>
+      <button type="submit" class="primary wide">Buscar</button>
+    </form>
+    {{if .Results}}<ul class="list" aria-label="Alimentos encontrados">{{range .Results}}
+      <li><a class="list-row" href="{{$.Base}}/meals?fecha={{$date}}&amp;comida={{$meal}}&amp;alimento={{.ID}}#anadir"><span class="row-main"><strong>{{.Name}}</strong><span class="muted">{{.Detail}}</span></span><span class="chev" aria-hidden="true">›</span></a></li>{{end}}
+    </ul>{{if .More}}<p class="muted">Hay más: escribe el nombre con más detalle.</p>{{end}}{{else if .Searched}}<p class="muted">Nada con ese nombre.</p>{{end}}
+    <a class="ghost wide" href="{{$.Base}}/meals?fecha={{$date}}&amp;comida={{$meal}}&amp;mano=1#anadir">Escribirlo a mano</a>
+    {{end}}
+  </section>{{end}}
+
+  <h2 class="section-label">Siete días</h2>
+  <ul class="list">{{range .Week}}
+    <li><a class="list-row" href="{{$.Base}}/meals?fecha={{.Date}}"><span class="row-main"><strong class="num">{{.Date}}</strong><span class="muted">{{.Text}}</span></span><span class="chev" aria-hidden="true">›</span></a></li>{{end}}
+  </ul>
+  {{if .Average}}<p class="muted">Media de los días con el dato completo, sin contar hoy: {{.Average}}.</p>{{end}}
+
+  <form class="card body-form" method="post" action="{{$.Base}}/meals/goals" autocomplete="off">{{if $.CSRF}}
+    <input type="hidden" name="csrf_token" value="{{$.CSRF}}">{{end}}
+    <input type="hidden" name="date" value="{{.Date}}">
+    <h2>Objetivos al día</h2>
+    <p class="muted">Son opcionales y los pones tú. Valen desde hoy: los días anteriores conservan los suyos.{{if .GoalsSince}} Los de ahora, desde el {{.GoalsSince}}.{{end}}</p>
+    {{template "meal-numbers" .Goals}}
+    <button type="submit" class="btn wide">Guardar objetivos</button>
+  </form>
+</main>
+{{end}}
+</body>
+</html>{{end}}
+
+{{/* One meal, from its card in Comidas. */}}
+{{define "meal.html"}}<!doctype html>
+<html lang="es">
+<head>{{template "meal-head" .}}</head>
+<body data-base="{{.Base}}" class="pushed">
+{{with .Meal}}
+<header class="bar back-only"><a class="ghost" href="{{$.Base}}/?modo=tu">‹ Tú</a></header>
+<main class="screen">
+  <header class="screen-head"><h1>Corregir</h1><span class="date-chip">{{.Day}}</span></header>
+  <nav class="meal-days" aria-label="Volver"><a class="ghost" href="{{$.Base}}/meals?fecha={{.Day}}">‹ Comidas del día</a></nav>
+  {{if .Error}}<p class="alert" role="alert">{{.Error}}</p>{{end}}
+  {{$id := .ID}}{{range .Items}}
+  <section class="card body-form" aria-label="{{.Name}}">
+    <form class="body-form" method="post" action="{{$.Base}}/meals/{{$id}}/update" autocomplete="off">{{if $.CSRF}}
+      <input type="hidden" name="csrf_token" value="{{$.CSRF}}">{{end}}
+      <input type="hidden" name="key" value="{{.Key}}"><input type="hidden" name="seen" value="{{.Seen}}">
+      <input type="hidden" name="part" value="item"><input type="hidden" name="item" value="{{.ID}}">
+      {{if .Manual}}{{template "meal-manual" .}}{{else}}
+      <p><strong>{{.Name}}</strong><br><small class="muted">{{.Values}} · {{.Source}}</small></p>
+      <div class="measure-pair">
+        <label class="field"><span>Cantidad</span><input type="text" name="amount" inputmode="decimal" maxlength="12" value="{{.Amount}}"></label>
+        {{template "meal-units" .}}
+      </div>{{end}}
+      {{template "meal-approximate" .Approximate}}
+      <button type="submit" class="btn wide">Guardar</button>
+    </form>
+    <form method="post" action="{{$.Base}}/meals/{{$id}}/update">{{if $.CSRF}}
+      <input type="hidden" name="csrf_token" value="{{$.CSRF}}">{{end}}
+      <input type="hidden" name="key" value="{{.Key}}-r"><input type="hidden" name="seen" value="{{.Seen}}">
+      <input type="hidden" name="part" value="remove"><input type="hidden" name="item" value="{{.ID}}">
+      <button type="submit" class="ghost wide danger">Quitar</button>
+    </form>
+  </section>{{end}}
+  <form class="card body-form" method="post" action="{{$.Base}}/meals/{{.ID}}/update" autocomplete="off">{{if $.CSRF}}
+    <input type="hidden" name="csrf_token" value="{{$.CSRF}}">{{end}}
+    <input type="hidden" name="key" value="{{.Key}}"><input type="hidden" name="seen" value="{{.Seen}}"><input type="hidden" name="part" value="meal">
+    <h2>Fecha y nota</h2>
+    <label class="field"><span>Fecha</span><input type="date" name="date" value="{{.Date}}" max="{{$.Today}}" required></label>
+    <div class="measure-pair">{{template "meal-type" (mealType .Type $.MealTypes)}}
+    <label class="field"><span>Hora</span><input type="time" name="time" value="{{.Time}}"></label></div>
+    <label class="field"><span>Nota</span><textarea name="note" rows="2" maxlength="500">{{.Note}}</textarea></label>
+    <button type="submit" class="btn wide">Guardar</button>
+  </form>
+  <form method="post" action="{{$.Base}}/meals/{{.ID}}/delete">{{if $.CSRF}}
+    <input type="hidden" name="csrf_token" value="{{$.CSRF}}">{{end}}
+    <button type="submit" class="ghost wide danger">Borrar la comida entera</button>
+  </form>
+</main>
+{{end}}
+</body>
+</html>{{end}}
