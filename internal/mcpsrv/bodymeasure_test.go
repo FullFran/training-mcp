@@ -155,3 +155,25 @@ func TestBodyMeasurementWritesUndoExactly(t *testing.T) {
 		t.Fatalf("undoing under later readings = %v, want a refusal", err)
 	}
 }
+
+// A reading taken later is another row, even with the same value: undoing the
+// first log must not take it for its own.
+func TestUndoingALogKeepsAnEqualLaterReading(t *testing.T) {
+	w := newIsolationWorld(t)
+	setMode(t, w, training.ApprovalAcceptAll)
+	neck := func(key string) map[string]any {
+		return map[string]any{"idempotency_key": key, "assessment_id": w.ids.assessment, "readings": []map[string]any{readingArg("circumference", "neck", "cm", 38)}}
+	}
+	first := structured(t, call(t, w.owner, "log_body_measurements", neck("a")))
+	if r := call(t, w.owner, "correct_body_measurements", map[string]any{"assessment_id": w.ids.assessment, "readings": []map[string]any{readingArg("circumference", "neck", "cm")}}); r.IsError {
+		t.Fatal(stringContent(r))
+	}
+	call(t, w.owner, "log_body_measurements", neck("b"))
+	before := measuresOf(t, w)
+	if _, err := w.ownerService.UndoProposal(context.Background(), proposalOf(t, first)); err == nil {
+		t.Error("undid a log whose readings were already gone")
+	}
+	if after := measuresOf(t, w); !reflect.DeepEqual(after, before) {
+		t.Errorf("the later reading was removed:\n%+v\nwant\n%+v", after, before)
+	}
+}
