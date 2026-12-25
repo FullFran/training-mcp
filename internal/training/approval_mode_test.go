@@ -9,7 +9,7 @@ import (
 	"github.com/fullfran/training-mcp/internal/training"
 )
 
-var deletingActions = []string{"set.delete", "session.delete", "plan.delete", "memory.forget", "plan.exercise.remove", "session.exercise.remove", "exercise.note.remove", "bodyweight.delete", "session.notes.remove", "block.shorten", "body.delete", "body.reading.remove"}
+var deletingActions = []string{"set.delete", "session.delete", "plan.delete", "memory.forget", "plan.exercise.remove", "session.exercise.remove", "exercise.note.remove", "bodyweight.delete", "session.notes.remove", "block.shorten", "body.delete", "body.reading.remove", "meal.delete", "meal.item.remove", "nutrition.goals.remove"}
 
 func TestDeletingActionsAreExactlyTheDeletes(t *testing.T) {
 	for _, a := range deletingActions {

@@ -163,6 +163,11 @@ var deletingActions = map[string]bool{
 	"body.delete":          true,
 	// correct_body_measurements that empties a site or a context field.
 	"body.reading.remove": true,
+	"meal.delete":         true,
+	// update_meal that removes an item or clears the note.
+	"meal.item.remove": true,
+	// set_nutrition_goals that only clears targets, or clears some.
+	"nutrition.goals.remove": true,
 	// set_session_notes with empty notes clears them.
 	"session.notes.remove": true,
 	// save_block with a smaller microcycle_count drops microcycles.
