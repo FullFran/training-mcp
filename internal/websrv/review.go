@@ -53,6 +53,8 @@ var actionLabels = map[string]string{
 	"session.notes.set":       "Guardar notas de la sesión",
 	"session.notes.remove":    "Borrar notas de la sesión",
 	training.UndoAction:       "Deshacer",
+	"food.save":               "Guardar alimento",
+	"food.alias.set":          "Poner otro nombre a un alimento",
 	"exercise.library.save":   "Guardar ejercicio en tu biblioteca",
 	"exercise.alias.set":      "Poner otro nombre a un ejercicio",
 
@@ -378,6 +380,8 @@ var undoRows = map[string]string{
 	"body_assessments":       "una medición corporal",
 	"body_readings":          "una medida corporal",
 	"body_estimates":         "una estimación corporal",
+	"foods":                  "un alimento",
+	"food_aliases":           "el nombre de un alimento",
 }
 
 // undoRefusal explains why an undo was refused.

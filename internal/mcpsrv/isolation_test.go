@@ -23,6 +23,7 @@ const (
 )
 
 type toolIDs struct {
+	food                       string
 	session, set, plan, memory int64
 	// sibling is a fact like memory; relation is pending between them, and
 	// fingerprint confirms merging the two.
@@ -180,6 +181,12 @@ var isolationCases = map[string]isolationCase{
 	"set_exercise_alias": {count: `exercise_aliases WHERE user_id=2 AND match_key='banca'`, args: func(toolIDs) map[string]any {
 		return map[string]any{"alias": "banca", "target": "Bench Press - Powerlifting"}
 	}},
+	"search_food": {args: func(toolIDs) map[string]any { return map[string]any{"query": "pan de casa"} }},
+	"get_food":    {byID: true, args: func(id toolIDs) map[string]any { return map[string]any{"food_id": id.food} }},
+	"save_food": {byID: true, args: func(id toolIDs) map[string]any {
+		return map[string]any{"food_id": id.food, "name": "robado", "basis": "g", "kcal": 1, "source": "x"}
+	}},
+	"set_food_alias": {byID: true, args: func(id toolIDs) map[string]any { return map[string]any{"alias": "pan", "food_id": id.food} }},
 	"log_bodyweight": {count: `bodyweight WHERE user_id=2 AND date='` + isolationDay + `' AND weight_kg=70`, args: func(toolIDs) map[string]any {
 		return map[string]any{"weight": 70, "unit": "kg"}
 	}},
@@ -310,6 +317,14 @@ func newIsolationWorld(t *testing.T) isolationWorld {
 	if _, err = owner.SetExerciseAlias(ctx, "press plano", "press militar"); err != nil {
 		t.Fatal(err)
 	}
+	kcal := 250.0
+	bread, err := owner.SaveFood(ctx, training.FoodInput{Name: "pan de casa", Basis: "g", Values: training.Nutrients{Kcal: &kcal}, Source: "etiqueta"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = owner.SetFoodAlias(ctx, "mi pan", bread.ID); err != nil {
+		t.Fatal(err)
+	}
 	// User 2 accepts every proposal, so each write tool reaches its data path. The
 	// pending path is isolated by TestPendingProposalsAreIsolatedBetweenUsers.
 	if err = services.ForUser(2).SetAcceptAll(ctx, true); err != nil {
@@ -326,7 +341,7 @@ func newIsolationWorld(t *testing.T) isolationWorld {
 		second:       mustConnect(t, New(only(services.ForUser(2))).Handler()),
 		ids: toolIDs{session: session.ID, set: set.ID, plan: plan.ID, memory: memory.Memory.ID,
 			sibling: sibling.Memory.ID, relation: sibling.Candidates[0].RelationID, fingerprint: merge.Fingerprint,
-			goal: period.goal, block: period.block, microcycle: period.microcycle, assessment: measured.Assessment.ID},
+			goal: period.goal, block: period.block, microcycle: period.microcycle, assessment: measured.Assessment.ID, food: bread.ID},
 	}
 }
 
@@ -334,7 +349,7 @@ func dumpTables(t *testing.T, db *sql.DB, where map[string]string) string {
 	t.Helper()
 	tables := []string{"users", "sessions", "sets", "plans", "plan_items", "session_items", "session_feedback",
 		"exercise_notes", "exercise_groups", "volume_landmarks", "idempotency_keys", "coach_memory", "coach_memory_revisions", "coach_memory_relations",
-		"exercise_library_entries", "exercise_aliases", "bodyweight", "body_assessments", "body_readings", "body_estimates",
+		"exercise_library_entries", "exercise_aliases", "foods", "food_aliases", "bodyweight", "body_assessments", "body_readings", "body_estimates",
 		"goals", "blocks", "block_microcycles", "block_rotations"}
 	var out strings.Builder
 	for _, table := range tables {
@@ -380,6 +395,8 @@ var ownersRows = map[string]string{
 
 	"exercise_library_entries": `WHERE user_id=1`,
 	"exercise_aliases":         `WHERE user_id=1`,
+	"foods":                    `WHERE user_id=1`,
+	"food_aliases":             `WHERE user_id=1`,
 	"bodyweight":               `WHERE user_id=1`,
 	"body_assessments":         `WHERE user_id=1`,
 	"body_readings":            `WHERE user_id=1`,
@@ -400,7 +417,7 @@ func answer(t *testing.T, result *mcp.CallToolResult) string {
 }
 
 func TestEveryToolIsIsolatedBetweenUsers(t *testing.T) {
-	missing := toolIDs{session: missingToolID, set: missingToolID, plan: missingToolID, memory: missingToolID, sibling: missingToolID + 1, relation: missingToolID, fingerprint: "absent", goal: missingToolID, block: missingToolID, microcycle: missingToolID, assessment: missingToolID}
+	missing := toolIDs{session: missingToolID, set: missingToolID, plan: missingToolID, memory: missingToolID, sibling: missingToolID + 1, relation: missingToolID, fingerprint: "absent", goal: missingToolID, block: missingToolID, microcycle: missingToolID, assessment: missingToolID, food: "own:999999"}
 	for name, tc := range isolationCases {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

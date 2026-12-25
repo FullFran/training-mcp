@@ -768,6 +768,7 @@ func New(service training.ServiceFor) *Server {
 	addApps(s, service)
 	addSkillTools(s)
 	addExerciseLibraryTools(s, w, service)
+	addFoodCatalogTools(s, w, service)
 	addEvidenceTools(s, service)
 	registerPeriodizationTools(s, w, service)
 	registerPeriodizationReviewTool(s, service)

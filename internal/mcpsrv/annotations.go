@@ -102,6 +102,12 @@ var toolBehaviors = map[string]toolBehavior{
 	"list_exercises_needing_mapping": read("List exercises needing mapping"),
 	"save_exercise_entry":            overwriting("Save exercise library entry"),
 	"set_exercise_alias":             overwriting("Set exercise alias"),
+	// Food catalogue (#119).
+	"search_food":    read("Search foods"),
+	"get_food":       read("Get food"),
+	"save_food":      overwriting("Save food"),
+	"set_food_alias": overwriting("Set food alias"),
+
 	// One entry per day: logging a day again replaces it.
 	"log_bodyweight":    overwriting("Log bodyweight"),
 	"delete_bodyweight": overwriting("Delete bodyweight"),

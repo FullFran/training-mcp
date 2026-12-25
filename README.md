@@ -47,6 +47,9 @@ Everything below is optional; logging sets works the same without it.
   your own entries, a curated layer and the public free-exercise-db dataset,
   with a fractional volume view beside the per-group one. See
   [Exercise library](docs/tools.md#exercise-library).
+- **Food catalogue:** energy and macros of generic foods from USDA, searchable
+  in Spanish, and your own foods from their labels. It does not log meals yet.
+  See [Food catalogue](docs/tools.md#food-catalogue).
 - **Bodyweight and session notes:** one bodyweight entry a day and free notes
   on a session, with no target or verdict. See
   [Session context](docs/tools.md#session-context).
