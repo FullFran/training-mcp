@@ -27,11 +27,13 @@ All quotes are from issue #120.
 
 ## Tasks
 
-- [ ] T1 (S1-S4, S7, S8, S11, S12, S15) inline: domain, migration 037, store, undo.
-- [ ] T2 (S6-S11, S13, S14, S17) inline: MCP tools, approval summaries, isolation cases, docs.
-- [ ] T3 (S2, S5, S16) inline: the app's Comidas page.
+- [x] T1 (51ea5902) (S1-S4, S7, S8, S11, S12, S15) inline: domain, migration 037, store, undo.
+- [x] T2 (246f6c60) (S6-S11, S13, S14, S17) inline: MCP tools, approval summaries, isolation cases, docs.
+- [x] T3 (53839b89) (S2, S5, S16) inline: the app's Comidas page.
 
 ## Log
 
 - L1 (2026-12-25, owner, verbatim, answering "Lo siguiente es el diario de comidas (#120), que ya puede apoyarse en este catálogo."): "hazlo!"
 - L2 (2026-12-25): decisions. An item stores its values when it is logged, so later catalogue changes never reach it. Totals add only known values and name the nutrients some item lacks. Targets are dated: a past day is compared with the targets it had. Seven tools, none of them a generic dispatcher.
+- L3 (2026-12-25): independent review of migration 037 and the journal. No migration, isolation or atomicity defect. Eight findings fixed in 6f382642: a deletion approved late took items added since; a stale targets form cleared newer targets; "2.000" was read as 2; saving an unchanged portion took today's catalogue values; a false warning for hand-written items without an amount; the wrong error for a removed item; a retry did not say its meal had been deleted; year 0 returned 500. The approval summary now also shows an approximate item without an amount, and carbohydrates that include fibre.
+- L4 (2026-12-25): full suite, `go vet` and `gofmt` clean on 6f382642. The page was walked in a headless browser at 390 px before those fixes, not after.
