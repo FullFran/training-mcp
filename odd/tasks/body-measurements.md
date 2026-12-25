@@ -20,10 +20,10 @@ Branch: `feat/body-measurements` from `main` (626f507c). Delivery: one PR. Test 
 
 ## Tasks
 
-- [x] T1 (S1-S7, S9-S11) inline: migration 035, domain, store, undo.
-- [x] T2 (S5, S7, S9, S12) inline: MCP tools, annotations, isolation cases.
-- [x] T3 (S5, S6, S8) inline: PWA Cuerpo form, records and changes; review labels and summaries.
-- [x] T4 inline: docs/tools.md, README.
+- [x] T1 (S1-S7, S9-S11) inline: migration 035, domain, store, undo. Commit 67c1c728.
+- [x] T2 (S5, S7, S9, S12) inline: MCP tools, annotations, isolation cases. Commit f8ce4a51.
+- [x] T3 (S5, S6, S8) inline: PWA Cuerpo form, records and changes; review labels and summaries. Commit e03980dd.
+- [x] T4 inline: docs/tools.md, README. Commit f8ce4a51, e03980dd.
 
 ## Log
 
