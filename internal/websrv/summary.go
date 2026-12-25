@@ -565,6 +565,9 @@ type foodPayload struct {
 	Fiber     *float64 `json:"fiber_g"`
 	Source    string   `json:"source"`
 	Corrects  string   `json:"corrects"`
+	// CarbsIncludeFiber and Portions change what the values mean.
+	CarbsIncludeFiber bool                   `json:"carbs_include_fiber"`
+	Portions          []training.FoodPortion `json:"portions"`
 }
 
 // foodSummary shows every value given, so the person checks them against the
@@ -588,5 +591,15 @@ func foodSummary(in foodPayload) string {
 			values = append(values, formatNumber(*v.value)+" "+v.unit)
 		}
 	}
-	return fmt.Sprintf("%s: %s, por %s %s: %s (%s)", verb, in.Name, formatNumber(cmp.Or(in.PerAmount, 100)), in.Basis, strings.Join(values, ", "), in.Source)
+	out := fmt.Sprintf("%s: %s, por %s %s: %s (%s)", verb, in.Name, formatNumber(cmp.Or(in.PerAmount, 100)), in.Basis, strings.Join(values, ", "), in.Source)
+	if in.CarbsIncludeFiber {
+		out += "; los hidratos incluyen la fibra"
+	}
+	for _, p := range in.Portions {
+		out += fmt.Sprintf("; 1 %s = %s %s", p.Name, formatNumber(p.Amount), in.Basis)
+	}
+	if in.Corrects != "" {
+		out += "; sustituye para ti a " + cmp.Or(training.PublicFoodName(in.Corrects), in.Corrects)
+	}
+	return out
 }

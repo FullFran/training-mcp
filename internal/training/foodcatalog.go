@@ -3,6 +3,9 @@ package training
 import (
 	"cmp"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -56,6 +59,10 @@ const (
 	maxKcalPer100     = 950 // pure fat is about 900
 	maxFoodPerAmount  = 5000
 	foodRoundingSlack = 1.05
+	// minFoodPerAmount keeps the conversion to 100 finite.
+	minFoodPerAmount = 0.01
+	// maxFoodDensity is above any food's grams per millilitre.
+	maxFoodDensity = 2.0
 )
 
 // FoodIDPattern is the shape of a food id.
@@ -544,6 +551,8 @@ type FoodInput struct {
 	Portions          []FoodPortion
 	Source            string
 	Corrects          string
+	// Seen is the OwnFoodVersion the change of ID is based on; empty skips the check.
+	Seen string
 }
 
 func (in FoodInput) validate() (OwnFood, error) {
@@ -572,6 +581,9 @@ func (in FoodInput) validate() (OwnFood, error) {
 		return fail("give at least one value")
 	}
 	solids := 0.0
+	if per < minFoodPerAmount {
+		return fail("per_amount must be at least %g", minFoodPerAmount)
+	}
 	for name, v := range map[string]*float64{"kcal": in.Values.Kcal, "protein_g": in.Values.Protein, "carbs_g": in.Values.Carbs, "fat_g": in.Values.Fat, "fiber_g": in.Values.Fiber} {
 		if v == nil {
 			continue
@@ -579,7 +591,8 @@ func (in FoodInput) validate() (OwnFood, error) {
 		if !(*v >= 0) || math.IsInf(*v, 0) {
 			return fail("%s must not be negative", name)
 		}
-		if name != "kcal" && (name != "fiber_g" || !in.CarbsIncludeFiber) {
+		// Fiber counted in the carbohydrate is not weighed twice.
+		if name != "kcal" && (name != "fiber_g" || !in.CarbsIncludeFiber || in.Values.Carbs == nil) {
 			solids += *v
 		}
 	}
@@ -589,10 +602,13 @@ func (in FoodInput) validate() (OwnFood, error) {
 	if in.CarbsIncludeFiber && in.Values.Fiber != nil && in.Values.Carbs != nil && *in.Values.Fiber > *in.Values.Carbs {
 		return fail("carbs_include_fiber says carbs_g counts the fiber, but fiber_g is larger")
 	}
-	// A millilitre can weigh more than a gram (honey, 1.4), so only a food by
-	// weight has a hard limit.
-	if in.Basis == UnitGram && solids > per*foodRoundingSlack {
-		return fail("the macros weigh %g g, more than the %g g they are in", round2(solids), per)
+	// A millilitre can weigh more than a gram (honey, 1.4).
+	limit := per * foodRoundingSlack
+	if in.Basis == UnitMillilitre {
+		limit = per * maxFoodDensity
+	}
+	if solids > limit {
+		return fail("the macros weigh %g g, more than %g %s of a food can hold", round2(solids), per, in.Basis)
 	}
 	if len(in.Portions) > MaxFoodPortions {
 		return fail("at most %d portions", MaxFoodPortions)
@@ -610,9 +626,45 @@ func (in FoodInput) validate() (OwnFood, error) {
 	return OwnFood{Key: FoldExerciseName(name), Name: name, Basis: in.Basis, PerAmount: per, Values: in.Values, CarbsIncludeFiber: in.CarbsIncludeFiber, Portions: portions, Source: source, Corrects: in.Corrects}, nil
 }
 
+// version identifies what a stored food says, whenever it was written.
+func (o OwnFood) version() string {
+	o.UpdatedAt = ""
+	if o.Portions == nil {
+		o.Portions = []FoodPortion{}
+	}
+	data, _ := json.Marshal(o)
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:8])
+}
+
+var errNotOwnFood = fmt.Errorf("%w: food_id must be one of the person's own foods; to correct a public one, give its id as corrects", ErrNotFound)
+
+// OwnFoodVersion is what a change to one of the person's foods is based on
+// (FoodInput.Seen).
+func (s *Service) OwnFoodVersion(ctx context.Context, id string) (string, error) {
+	c, err := s.foodCatalog(ctx)
+	if err != nil {
+		return "", err
+	}
+	for _, o := range c.stored {
+		if id == ownFoodID(o.ID) {
+			return o.version(), nil
+		}
+	}
+	return "", errNotOwnFood
+}
+
+// FoodAliasTarget is the food id a name means now for the person, empty when
+// it is not an alias (the was of SetFoodAlias).
+func (s *Service) FoodAliasTarget(ctx context.Context, alias string) (string, error) {
+	c, err := s.foodCatalog(ctx)
+	return c.aliases[FoldExerciseName(alias)].FoodID, err
+}
+
 // SaveFood adds a food to the person's catalogue, or replaces one of theirs
 // when the input has its id. Saving the same food again changes nothing;
-// another food under a name already used is refused, naming the one there.
+// another food under a name already used is refused, naming the one there. So
+// is replacing a food that changed since in.Seen.
 func (s *Service) SaveFood(ctx context.Context, in FoodInput) (Food, error) {
 	food, err := in.validate()
 	if err != nil {
@@ -629,15 +681,16 @@ func (s *Service) SaveFood(ctx context.Context, in FoodInput) (Food, error) {
 	if _, public := c.public.byID[food.Corrects]; food.Corrects != "" && !public {
 		return Food{}, fmt.Errorf("%w: corrects must be the id of a public food, such as usda:171287", ErrValidation)
 	}
-	found := in.ID == ""
+	found, stale := in.ID == "", false
 	for _, o := range c.stored {
 		if in.ID == ownFoodID(o.ID) {
 			food.ID, found = o.ID, true
+			stale = in.Seen != "" && in.Seen != o.version()
 			food.Corrects = cmp.Or(food.Corrects, o.Corrects)
 		}
 	}
 	if !found {
-		return Food{}, fmt.Errorf("%w: food_id must be one of the person's own foods; to correct a public one, give its id as corrects", ErrNotFound)
+		return Food{}, errNotOwnFood
 	}
 	for _, o := range c.stored {
 		same := o
@@ -661,6 +714,9 @@ func (s *Service) SaveFood(ctx context.Context, in FoodInput) (Food, error) {
 			return Food{}, fmt.Errorf("%w: %s (%q) already corrects %s; give food_id to change it", ErrValidation, ownFoodID(o.ID), o.Name, food.Corrects)
 		}
 	}
+	if stale {
+		return Food{}, fmt.Errorf("%w: %s changed after this was proposed; read it with get_food and send the change again", ErrValidation, in.ID)
+	}
 	if food.ID, err = fs.SaveOwnFood(ctx, food); err != nil {
 		return Food{}, err
 	}
@@ -681,8 +737,9 @@ type FoodAliasResult struct {
 }
 
 // SetFoodAlias makes a name mean a food for this person, replacing what it
-// meant before. An alias to a public food follows its correction.
-func (s *Service) SetFoodAlias(ctx context.Context, alias, id string) (FoodAliasResult, error) {
+// meant before. An alias to a public food follows its correction. With was, the
+// food the alias meant when this was asked, a later change to it is kept.
+func (s *Service) SetFoodAlias(ctx context.Context, alias, id string, was *string) (FoodAliasResult, error) {
 	alias, ok := validFoodName(alias)
 	if !ok || !foodIDPattern.MatchString(id) {
 		return FoodAliasResult{}, fmt.Errorf("%w: give an alias of at most %d characters and a food id", ErrValidation, MaxFoodNameLen)
@@ -698,6 +755,9 @@ func (s *Service) SetFoodAlias(ctx context.Context, alias, id string) (FoodAlias
 	f, ok := c.current(id)
 	if !ok {
 		return FoodAliasResult{}, ErrNotFound
+	}
+	if now := c.aliases[FoldExerciseName(alias)].FoodID; was != nil && now != *was && now != id {
+		return FoodAliasResult{}, fmt.Errorf("%w: %q was pointed at another food after this was proposed; set it again if it is still wanted", ErrValidation, alias)
 	}
 	if err = fs.SetFoodAlias(ctx, FoodAlias{Key: FoldExerciseName(alias), Alias: alias, FoodID: id}); err != nil {
 		return FoodAliasResult{}, err

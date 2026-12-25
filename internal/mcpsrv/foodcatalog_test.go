@@ -2,6 +2,7 @@ package mcpsrv
 
 import (
 	"context"
+	"errors"
 	"reflect"
 	"strings"
 	"testing"
@@ -74,6 +75,52 @@ func TestFoodWritesWaitForApprovalAndUndoExactly(t *testing.T) {
 		if after := foods(); after != before {
 			t.Fatalf("after undoing %s:\n%s\nwant\n%s", tc.tool, after, before)
 		}
+	}
+}
+
+// An approval given late never overwrites what the person changed meanwhile.
+func TestStaleFoodApprovalsKeepNewerData(t *testing.T) {
+	ctx := context.Background()
+	w := newIsolationWorld(t)
+	bread := func(kcal float64) map[string]any {
+		return map[string]any{"food_id": w.ids.food, "name": "pan de casa", "basis": "g", "kcal": kcal, "source": "etiqueta"}
+	}
+	for tool, args := range map[string][2]map[string]any{
+		"save_food":      {bread(61), bread(45)},
+		"set_food_alias": {{"alias": "mi pan", "food_id": "usda:171287"}, {"alias": "mi pan", "food_id": "usda:170000"}},
+	} {
+		setMode(t, w, training.ApprovalReviewAll)
+		old := proposalOf(t, structured(t, call(t, w.owner, tool, args[0])))
+		same := proposalOf(t, structured(t, call(t, w.owner, tool, args[1])))
+		setMode(t, w, training.ApprovalAcceptAll)
+		if got := structured(t, call(t, w.owner, tool, args[1])); got["status"] != "accepted" {
+			t.Fatalf("%s = %v", tool, got)
+		}
+		after := dumpTables(t, w.db, ownersFoods)
+		if _, err := w.ownerService.AcceptProposal(ctx, old, training.AnswerAllowOnce, w.ownerServer.Apply); !errors.Is(err, training.ErrValidation) {
+			t.Errorf("approving a stale %s = %v", tool, err)
+		}
+		// Approving what is already there is harmless.
+		if _, err := w.ownerService.AcceptProposal(ctx, same, training.AnswerAllowOnce, w.ownerServer.Apply); err != nil {
+			t.Errorf("the same %s = %v", tool, err)
+		}
+		if tool == "save_food" && dumpTables(t, w.db, ownersFoods) != after {
+			t.Errorf("%s changed newer data", tool)
+		}
+	}
+}
+
+func TestUndoKeepsAFoodALaterAliasMeans(t *testing.T) {
+	w := newIsolationWorld(t)
+	setMode(t, w, training.ApprovalAcceptAll)
+	created := structured(t, call(t, w.owner, "save_food", map[string]any{"name": "nuevo", "basis": "g", "kcal": 1, "source": "etiqueta"}))
+	id := created["food"].(map[string]any)["id"]
+	if r := call(t, w.owner, "set_food_alias", map[string]any{"alias": "mi nuevo", "food_id": id}); r.IsError {
+		t.Fatal(stringContent(r))
+	}
+	var conflict *training.UndoConflict
+	if _, err := w.ownerService.UndoProposal(context.Background(), proposalOf(t, created)); !errors.As(err, &conflict) || conflict.Reason != training.UndoDepended {
+		t.Fatalf("undo = %v", err)
 	}
 }
 

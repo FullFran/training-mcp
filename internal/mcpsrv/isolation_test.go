@@ -322,7 +322,7 @@ func newIsolationWorld(t *testing.T) isolationWorld {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = owner.SetFoodAlias(ctx, "mi pan", bread.ID); err != nil {
+	if _, err = owner.SetFoodAlias(ctx, "mi pan", bread.ID, nil); err != nil {
 		t.Fatal(err)
 	}
 	// User 2 accepts every proposal, so each write tool reaches its data path. The

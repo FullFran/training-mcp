@@ -50,7 +50,19 @@ type SaveFoodInput struct {
 	Portions          []FoodPortionInput `json:"portions,omitempty" jsonschema:"Portions the source or the person weighed. Never guess one."`
 	Source            string             `json:"source" jsonschema:"Where the values come from, e.g. 'etiqueta' or a web page. An estimate says so."`
 	Corrects          string             `json:"corrects,omitempty" jsonschema:"Public food this one replaces for the person, such as usda:171287."`
+	// Seen is set by resolve, never by the caller: it is not in the schema.
+	Seen string `json:"seen,omitempty"`
 }
+
+// resolve ties a change to the food as it is now, so approving it later never
+// overwrites a newer one.
+func (in *SaveFoodInput) resolve(ctx context.Context, svc *training.Service) (err error) {
+	if in.FoodID != "" {
+		in.Seen, err = svc.OwnFoodVersion(ctx, in.FoodID)
+	}
+	return err
+}
+
 type SaveFoodOut struct {
 	Food *training.Food `json:"food,omitempty"`
 	ProposalRef
@@ -58,7 +70,17 @@ type SaveFoodOut struct {
 type SetFoodAliasInput struct {
 	Alias  string `json:"alias" jsonschema:"What the person calls it, e.g. 'mi yogur'. Setting it again points it at another food."`
 	FoodID string `json:"food_id" jsonschema:"Id of the food it means, from search_food."`
+	// Was is set by resolve, never by the caller: it is not in the schema.
+	Was *string `json:"was,omitempty"`
 }
+
+// resolve ties the alias to what it means now, as SaveFoodInput's does.
+func (in *SetFoodAliasInput) resolve(ctx context.Context, svc *training.Service) error {
+	was, err := svc.FoodAliasTarget(ctx, in.Alias)
+	in.Was = &was
+	return err
+}
+
 type SetFoodAliasOut struct {
 	Alias string         `json:"alias,omitempty"`
 	Food  *training.Food `json:"food,omitempty"`
@@ -74,7 +96,7 @@ func addFoodCatalogTools(s *mcp.Server, w *writes, service training.ServiceFor) 
 	text(searchSchema, "query", training.MaxFoodNameLen)
 	searchSchema.Properties["limit"].Minimum = jsonschema.Ptr(1.0)
 	searchSchema.Properties["limit"].Maximum = jsonschema.Ptr(float64(training.MaxFoodLimit))
-	addTool(s, &mcp.Tool{Name: "search_food", Description: "Find a food and its energy and macros per 100 g or ml, in the person's own foods and in USDA SR Legacy (generic foods, no brands, with Spanish names for common ones). resolved_id is set only when the query is a food's whole name or alias. Otherwise candidates are guesses, best first: raw and cooked, or with and without skin, are different foods, so ask the person when the difference matters. With no candidates, say so and offer to save the food from its label; never fill in values from memory.", InputSchema: searchSchema}, func(ctx context.Context, _ *mcp.CallToolRequest, in SearchFoodInput) (*mcp.CallToolResult, SearchFoodOut, error) {
+	addTool(s, &mcp.Tool{Name: "search_food", Description: "Find a food and its energy and macros per 100 g or ml, in the person's own foods and in USDA SR Legacy (generic foods, few brands and those from the US, with Spanish names for common ones). resolved_id is set only when the query is a food's whole name or alias. Otherwise candidates are guesses, best first: raw and cooked, or with and without skin, are different foods, so ask the person when the difference matters. With no candidates, say so and offer to save the food from its label; never fill in values from memory.", InputSchema: searchSchema}, func(ctx context.Context, _ *mcp.CallToolRequest, in SearchFoodInput) (*mcp.CallToolResult, SearchFoodOut, error) {
 		v, err := service(ctx).SearchFood(ctx, training.FoodSearch{Query: in.Query, Limit: in.Limit, OwnOnly: in.OwnOnly})
 		return nil, SearchFoodOut{FoodSearchResult: v}, toolError(err)
 	})
@@ -97,6 +119,7 @@ func addFoodCatalogTools(s *mcp.Server, w *writes, service training.ServiceFor) 
 	})
 
 	saveSchema := mustInputSchema[SaveFoodInput]()
+	delete(saveSchema.Properties, "seen")
 	text(saveSchema, "name", training.MaxFoodNameLen)
 	text(saveSchema, "source", training.MaxFoodSourceLen)
 	saveSchema.Properties["food_id"].Pattern = `^own:[1-9][0-9]{0,17}$`
@@ -110,7 +133,7 @@ func addFoodCatalogTools(s *mcp.Server, w *writes, service training.ServiceFor) 
 	setNonNullableType(saveSchema.Properties["portions"], "array")
 	saveSchema.Properties["portions"].MaxItems = jsonschema.Ptr(training.MaxFoodPortions)
 	addWrite(w, &mcp.Tool{Name: "save_food", Description: "Save a food to the person's own catalogue with the values of its label or another source they give; nothing is worked out or filled in. With food_id it replaces that food whole, so send every value again. To correct a public food give its id as corrects: the person's version takes its place in their searches and the public one stays as it was. Saving the same food twice changes nothing.", InputSchema: saveSchema}, foodSaveAction, func(ctx context.Context, svc *training.Service, in SaveFoodInput) (SaveFoodOut, error) {
-		food := training.FoodInput{ID: in.FoodID, Name: in.Name, Basis: in.Basis, PerAmount: in.PerAmount, CarbsIncludeFiber: in.CarbsIncludeFiber, Source: in.Source, Corrects: in.Corrects,
+		food := training.FoodInput{ID: in.FoodID, Name: in.Name, Basis: in.Basis, PerAmount: in.PerAmount, CarbsIncludeFiber: in.CarbsIncludeFiber, Source: in.Source, Corrects: in.Corrects, Seen: in.Seen,
 			Values: training.Nutrients{Kcal: in.Kcal, Protein: in.Protein, Carbs: in.Carbs, Fat: in.Fat, Fiber: in.Fiber}}
 		for _, p := range in.Portions {
 			food.Portions = append(food.Portions, training.FoodPortion(p))
@@ -123,10 +146,11 @@ func addFoodCatalogTools(s *mcp.Server, w *writes, service training.ServiceFor) 
 	})
 
 	aliasSchema := mustInputSchema[SetFoodAliasInput]()
+	delete(aliasSchema.Properties, "was")
 	text(aliasSchema, "alias", training.MaxFoodNameLen)
 	aliasSchema.Properties["food_id"].Pattern = training.FoodIDPattern
 	addWrite(w, &mcp.Tool{Name: "set_food_alias", Description: "Make what the person calls a food mean one entry, for them only, e.g. 'mi yogur' for own:3. search_food then resolves it. If they later correct a public food, its alias reaches the correction.", InputSchema: aliasSchema}, foodAliasSetAction, func(ctx context.Context, svc *training.Service, in SetFoodAliasInput) (SetFoodAliasOut, error) {
-		v, err := svc.SetFoodAlias(ctx, in.Alias, in.FoodID)
+		v, err := svc.SetFoodAlias(ctx, in.Alias, in.FoodID, in.Was)
 		if err != nil {
 			return SetFoodAliasOut{}, err
 		}

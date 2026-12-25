@@ -1,9 +1,11 @@
 package training
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"math"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -93,6 +95,27 @@ func TestSpanishFoodNamesAreUnambiguous(t *testing.T) {
 			}
 		}
 	}
+	// The same against all of USDA: "cebolla" is not the raw onion when there is a
+	// boiled one.
+	cooked := regexp.MustCompile(`^[^,]*\b(cooked|boiled|roasted|dry-roasted|dry roasted)\b`)
+	for _, f := range p.foods {
+		prefix, _, raw := strings.Cut(f.SourceName, ", raw")
+		if f.SourceName == "" || !raw {
+			continue
+		}
+		for _, other := range p.foods {
+			rest, ok := strings.CutPrefix(cmp.Or(other.SourceName, other.Name), prefix+", ")
+			if !ok || !cooked.MatchString(rest) {
+				continue
+			}
+			for _, name := range append([]string{f.Name}, f.Aliases...) {
+				if !slices.ContainsFunc(foodWords(name), func(w string) bool { return foodStateWords[w] }) {
+					t.Errorf("%q means %q, but there is %q", name, f.SourceName, cmp.Or(other.SourceName, other.Name))
+				}
+			}
+			break
+		}
+	}
 	for key, id := range owner {
 		words := foodWords(key)
 		if b := base(words); len(strings.Fields(b)) == len(words) {
@@ -121,6 +144,9 @@ var foodBenchmark = []struct{ query, resolves, first string }{
 	{"lentejas cocidas", "lentejas cocidas", ""},
 	{"atun en aceite", "atún en aceite en lata escurrido", ""},
 	{"judías verdes cocidas", "judías verdes cocidas", ""},
+	{"cebolla", "", "cebolla cruda"},
+	{"calabacín", "", "calabacín crudo"},
+	{"tomate triturado en conserva", "tomate triturado en conserva", ""},
 	{"nuez", "nueces", ""},
 	{"yogur griego", "yogur griego natural entero", ""},
 	{"batata asada", "boniato asado", ""},
@@ -147,7 +173,7 @@ func TestFoodNameBenchmark(t *testing.T) {
 		}
 	}
 	// What the catalogue does not have is not answered with something else.
-	for _, query := range []string{"merluza", "xilófono cocido", "crudo"} {
+	for _, query := range []string{"merluza", "xilófono cocido", "crudo", "setas secas", "castañas secas"} {
 		if r := searchFood(t, svc, query); r.Total != 0 || r.ResolvedID != "" || r.Candidates == nil {
 			t.Errorf("%q = %+v, want no candidates", query, r)
 		}
@@ -233,7 +259,7 @@ func TestCorrectingAPublicFoodCopiesIt(t *testing.T) {
 	svc, _ := newFoodService()
 	public := searchFood(t, svc, "huevo crudo").ResolvedID
 	before, _ := svc.GetFood(ctx, public, nil)
-	if _, err := svc.SetFoodAlias(ctx, "huevos del corral", public); err != nil {
+	if _, err := svc.SetFoodAlias(ctx, "huevos del corral", public, nil); err != nil {
 		t.Fatal(err)
 	}
 	own, err := svc.SaveFood(ctx, FoodInput{Name: "huevo de casa", Basis: "g", Values: Nutrients{Kcal: ptr(150)}, Source: "etiqueta", Corrects: public})
@@ -292,20 +318,23 @@ func TestSavingAFoodNeverReplacesAnotherSilently(t *testing.T) {
 func TestSaveFoodRefusesWhatCannotBeTrue(t *testing.T) {
 	svc, store := newFoodService()
 	for name, change := range map[string]func(*FoodInput){
-		"no name":           func(f *FoodInput) { f.Name = " " },
-		"no source":         func(f *FoodInput) { f.Source = " " },
-		"basis":             func(f *FoodInput) { f.Basis = "oz" },
-		"no values":         func(f *FoodInput) { f.Values = Nutrients{} },
-		"negative":          func(f *FoodInput) { f.Values.Fat = ptr(-1) },
-		"not a number":      func(f *FoodInput) { f.Values.Fat = ptr(math.NaN()) },
-		"kJ as kcal":        func(f *FoodInput) { f.Values.Kcal = ptr(1500) },
-		"macros over 100 g": func(f *FoodInput) { f.Values.Protein, f.Values.Carbs = ptr(60), ptr(50) },
-		"fiber over carbs":  func(f *FoodInput) { f.CarbsIncludeFiber, f.Values.Carbs, f.Values.Fiber = true, ptr(3), ptr(5) },
-		"per amount":        func(f *FoodInput) { f.PerAmount = -5 },
-		"portion called g":  func(f *FoodInput) { f.Portions = []FoodPortion{{"G", 5}} },
-		"portion twice":     func(f *FoodInput) { f.Portions = []FoodPortion{{"bote", 5}, {"Bote", 6}} },
-		"portion of zero":   func(f *FoodInput) { f.Portions = []FoodPortion{{"bote", 0}} },
-		"corrects nothing":  func(f *FoodInput) { f.Corrects = "usda:1" },
+		"no name":            func(f *FoodInput) { f.Name = " " },
+		"no source":          func(f *FoodInput) { f.Source = " " },
+		"basis":              func(f *FoodInput) { f.Basis = "oz" },
+		"no values":          func(f *FoodInput) { f.Values = Nutrients{} },
+		"negative":           func(f *FoodInput) { f.Values.Fat = ptr(-1) },
+		"not a number":       func(f *FoodInput) { f.Values.Fat = ptr(math.NaN()) },
+		"kJ as kcal":         func(f *FoodInput) { f.Values.Kcal = ptr(1500) },
+		"macros over 100 g":  func(f *FoodInput) { f.Values.Protein, f.Values.Carbs = ptr(60), ptr(50) },
+		"macros over 100 ml": func(f *FoodInput) { f.Basis, f.Values.Protein = "ml", ptr(1e300) },
+		"tiny amount":        func(f *FoodInput) { f.PerAmount = 1e-320 },
+		"fiber alone":        func(f *FoodInput) { f.CarbsIncludeFiber, f.Values.Fiber = true, ptr(500) },
+		"fiber over carbs":   func(f *FoodInput) { f.CarbsIncludeFiber, f.Values.Carbs, f.Values.Fiber = true, ptr(3), ptr(5) },
+		"per amount":         func(f *FoodInput) { f.PerAmount = -5 },
+		"portion called g":   func(f *FoodInput) { f.Portions = []FoodPortion{{"G", 5}} },
+		"portion twice":      func(f *FoodInput) { f.Portions = []FoodPortion{{"bote", 5}, {"Bote", 6}} },
+		"portion of zero":    func(f *FoodInput) { f.Portions = []FoodPortion{{"bote", 0}} },
+		"corrects nothing":   func(f *FoodInput) { f.Corrects = "usda:1" },
 	} {
 		in := FoodInput{Name: "x", Basis: "g", Values: Nutrients{Kcal: ptr(100)}, Source: "etiqueta"}
 		change(&in)
@@ -327,14 +356,14 @@ func TestFoodAliases(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, id := range []string{greek, skyr.ID} {
-		if _, err = svc.SetFoodAlias(ctx, "Mi yogur", id); err != nil {
+		if _, err = svc.SetFoodAlias(ctx, "Mi yogur", id, nil); err != nil {
 			t.Fatal(err)
 		}
 		if r := searchFood(t, svc, "mi yogur"); r.ResolvedID != id || r.Candidates[0].Match != FoodMatchAlias {
 			t.Fatalf("alias to %s = %+v", id, r)
 		}
 	}
-	if _, err = svc.SetFoodAlias(ctx, "x", "own:99"); !errors.Is(err, ErrNotFound) {
+	if _, err = svc.SetFoodAlias(ctx, "x", "own:99", nil); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("alias to nothing = %v", err)
 	}
 	if r, err := svc.SearchFood(ctx, FoodSearch{Query: "yogur griego", OwnOnly: true}); err != nil || r.Total != 0 {
@@ -348,7 +377,7 @@ func TestFoodAliases(t *testing.T) {
 	if _, err = bare.SaveFood(ctx, FoodInput{Name: "x", Basis: "g", Values: Nutrients{Kcal: ptr(1)}, Source: "x"}); !errors.Is(err, ErrNoFoodCatalog) {
 		t.Fatalf("saving = %v", err)
 	}
-	if _, err = bare.SetFoodAlias(ctx, "x", greek); !errors.Is(err, ErrNoFoodCatalog) {
+	if _, err = bare.SetFoodAlias(ctx, "x", greek, nil); !errors.Is(err, ErrNoFoodCatalog) {
 		t.Fatalf("alias = %v", err)
 	}
 }

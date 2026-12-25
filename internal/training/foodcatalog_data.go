@@ -136,11 +136,24 @@ func foodStopword(w string) bool {
 	return false
 }
 
+// PublicFoodName is the name of a public food, empty when there is none.
+func PublicFoodName(id string) string {
+	p, err := loadPublicFoods()
+	if err != nil {
+		return ""
+	}
+	i, ok := p.byID[id]
+	if !ok {
+		return ""
+	}
+	return p.foods[i].Name
+}
+
 // foodStateWords say how a food is prepared or kept, not which food it is.
 var foodStateWords = func() map[string]bool {
 	out := map[string]bool{}
-	for _, w := range foodWords(`crudo cocido hervido asado frito fresco seco guisado estofado vapor plancha horno lata bote conserva
-escurrido entero natural con sin sal raw cooked boiled roasted grilled baked fried fresh dry dried canned drained whole with without salt`) {
+	for _, w := range foodWords(`crudo cocido hervido asado frito fresco seco seca tostado congelado cocinado ahumado guisado estofado vapor plancha horno lata bote conserva
+escurrido entero natural con sin sal raw cooked boiled roasted toasted frozen smoked grilled baked fried fresh dry dried canned drained whole with without salt`) {
 		out[w] = true
 	}
 	return out

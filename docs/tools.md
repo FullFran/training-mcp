@@ -555,7 +555,8 @@ meals: that is #120.
 
 **Two layers.** `own:<id>` is a food the person saved (`foods`, migration 036);
 nobody else sees it. `usda:<id>` is USDA SR Legacy, about 6,900 generic foods
-embedded in the binary, so no search uses the network. It has no brands, and
+embedded in the binary, so no search uses the network. Its few brands are
+from the US, none from Spain, and
 common foods in Spain that USDA lacks (hake, serrano ham) are not found until
 saved from their label.
 
@@ -585,7 +586,9 @@ and its names in that person's searches. The public one stays as it was, and
 **Saving** needs a `source`. More energy than pure fat (often kJ typed as kcal)
 or macros heavier than the food are refused. The same food again changes
 nothing; another one under a name already used is refused, naming the id there.
-Both writes are proposals, and undo takes them back.
+Both writes are proposals, and undo takes them back, except a new food that a
+later alias means. A change approved after its food or alias changed again is
+refused: the newer one stays.
 
 ## Evidence library
 

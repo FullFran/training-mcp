@@ -33,7 +33,9 @@ to load when they do not match. The tests also check that:
 
 - no name or alias is used twice;
 - a name without its state (raw, cooked) is not an alias when the catalogue has
-  the food in another state too. "arroz" stays ambiguous on purpose.
+  the food in another state too, and a raw food's name says so when USDA has it
+  cooked or roasted, mapped or not. "arroz" and "cebolla" stay ambiguous on
+  purpose.
 
 Map a name only to a food that is the same one. Where USDA has no equivalent
 (hake, serrano ham) there is no name, and the person saves it from its label.

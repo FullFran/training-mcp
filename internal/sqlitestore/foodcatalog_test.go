@@ -38,7 +38,7 @@ func TestFoodsRoundTrip(t *testing.T) {
 	if again, err := svc.SaveFood(ctx, in); err != nil || again.ID != saved.ID {
 		t.Fatalf("the same change again = %+v, %v", again, err)
 	}
-	if _, err = svc.SetFoodAlias(ctx, "mi pan", saved.ID); err != nil {
+	if _, err = svc.SetFoodAlias(ctx, "mi pan", saved.ID, nil); err != nil {
 		t.Fatal(err)
 	}
 	if r, err := svc.SearchFood(ctx, training.FoodSearch{Query: "Mi  Pan"}); err != nil || r.ResolvedID != saved.ID {
