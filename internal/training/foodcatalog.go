@@ -437,7 +437,11 @@ func (s *Service) SearchFood(ctx context.Context, in FoodSearch) (FoodSearchResu
 			cmp.Compare(a.extra, b.extra), cmp.Compare(a.food.Name, b.food.Name), cmp.Compare(a.food.ID, b.food.ID))
 	})
 	out := FoodSearchResult{Query: name, Candidates: []FoodCandidate{}, Total: len(hits)}
-	if len(hits) > 0 && foodMatchOrder[hits[0].match] <= foodMatchOrder[FoodMatchExact] {
+	// The person's alias wins, then their own food. A whole name two foods of the
+	// same layer share stays open.
+	shared := len(hits) > 1 && hits[0].match == FoodMatchExact && hits[1].match == FoodMatchExact &&
+		(hits[0].food.Layer == LayerOwn) == (hits[1].food.Layer == LayerOwn)
+	if len(hits) > 0 && !shared && foodMatchOrder[hits[0].match] <= foodMatchOrder[FoodMatchExact] {
 		out.ResolvedID = hits[0].food.ID
 	}
 	for _, h := range hits[:min(len(hits), cmp.Or(in.Limit, DefaultFoodLimit))] {

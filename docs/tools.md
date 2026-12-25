@@ -562,8 +562,9 @@ saved from their label.
 
 **Matching.** `match` is `alias` (the person's), `exact` (a food's whole name or
 synonym, accents and case aside), `all_words` or `partial`. Only the first two
-set `resolved_id`; the rest are candidates to choose from. Raw and cooked are
-different foods: "arroz cocido" resolves, "arroz" does not. Sharing only the
+set `resolved_id`; the rest are candidates to choose from. A name
+two public foods share is not resolved either. Raw and cooked are different
+foods: "arroz cocido" resolves, "arroz" does not. Sharing only the
 state ("cocido") is no match.
 
 **Spanish names** are a mapping beside the USDA data

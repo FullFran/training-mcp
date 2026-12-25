@@ -188,6 +188,24 @@ func TestFoodNameBenchmark(t *testing.T) {
 	}
 }
 
+// Two foods with the same whole name are a question for the person, unless one
+// is theirs.
+func TestASharedFoodNameIsNotResolved(t *testing.T) {
+	svc, _ := newFoodService()
+	const name = "Pancakes, whole wheat, dry mix, incomplete"
+	r := searchFood(t, svc, name)
+	if r.ResolvedID != "" || len(r.Candidates) < 2 || r.Candidates[0].Match != FoodMatchExact || r.Candidates[1].Match != FoodMatchExact {
+		t.Fatalf("shared name = %+v", r)
+	}
+	own, err := svc.SaveFood(context.Background(), FoodInput{Name: name, Basis: "g", Values: Nutrients{Kcal: ptr(300)}, Source: "etiqueta"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r = searchFood(t, svc, name); r.ResolvedID != own.ID {
+		t.Fatalf("with an own one = %+v", r)
+	}
+}
+
 func TestSearchFoodIsBounded(t *testing.T) {
 	ctx := context.Background()
 	svc, _ := newFoodService()
