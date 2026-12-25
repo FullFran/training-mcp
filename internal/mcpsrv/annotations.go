@@ -107,6 +107,13 @@ var toolBehaviors = map[string]toolBehavior{
 	"delete_bodyweight": overwriting("Delete bodyweight"),
 	"set_session_notes": overwriting("Set session notes"),
 
+	// Body measurements (#150).
+	"log_body_measurements":     keyed("Log body measurements"),
+	"correct_body_measurements": overwriting("Correct body measurements"),
+	"body_measurement_history":  read("Get body measurement history"),
+	"save_body_estimate":        overwriting("Save body estimate"),
+	"delete_body_measurements":  overwriting("Delete body measurements"),
+
 	// Periodization (#41).
 	"training_status":      read("Get training status"),
 	"list_blocks":          read("List blocks"),

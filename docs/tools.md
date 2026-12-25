@@ -76,7 +76,8 @@ to change it from the chat is tracked in #125.
 
 The deleting action types are `set.delete`, `session.delete`, `plan.delete`,
 `memory.forget`, `plan.exercise.remove`, `session.exercise.remove`, `exercise.note.remove`,
-`bodyweight.delete`, `session.notes.remove` and `block.shorten`
+`bodyweight.delete`, `body.delete`, `body.reading.remove`, `session.notes.remove`
+and `block.shorten`
 (`training.IsDeletingAction`).
 
 Defaults: an account created from migration 027 on starts in
@@ -185,6 +186,9 @@ and OQ-0005-7).
 | `memory.judge` / `memory.confirm` / `memory.consolidate` | `memory_judge` / `memory_confirm` / `memory_consolidate` |
 | `exercise.library.save` / `exercise.alias.set` | `save_exercise_entry` / `set_exercise_alias` |
 | `bodyweight.log` / `bodyweight.delete` | `log_bodyweight` / `delete_bodyweight` |
+| `body.log` | `log_body_measurements` |
+| `body.correct` / `body.reading.remove` | `correct_body_measurements` (`body.reading.remove` when it removes a site or clears a context field) |
+| `body.estimate.save` / `body.delete` | `save_body_estimate` / `delete_body_measurements` |
 | `session.notes.set` / `session.notes.remove` | `set_session_notes` (empty notes remove them) |
 | `goal.create` / `goal.update` | `set_goal` (without / with `goal_id`) |
 | `block.create` / `block.update` / `block.shorten` | `save_block` (without `block_id` / with it / with a smaller `microcycle_count`) |
@@ -480,6 +484,57 @@ The app records both too: Progreso › Cuerpo has an optional form for today's
 weight (its heading says whether today has one, and nothing else asks) and the
 recent entries, Historial sets each recent week's mean bodyweight beside its
 working volume once there are entries, and a session's page edits its notes.
+
+## Body measurements
+
+Skinfolds and circumferences (#150), on any day, with or without a workout. An
+**assessment** groups the readings of one occasion under a stable
+`assessment_id`, so several messages build one record.
+
+| Tool | What it does |
+|---|---|
+| `log_body_measurements` | Add readings (one or more per site) and optional context to an assessment. Keyed by `idempotency_key`, so a retry stores nothing new. It never replaces a reading. |
+| `correct_body_measurements` | Replace the readings of the sites given, or the date and context. An empty `values` removes the site. The rest stays as it is. |
+| `body_measurement_history` | The assessments of a date range (default the last 366 days, any length, latest 100): every reading, the median per site, that day's bodyweight, the three-site sum, the stored estimates, and each measure's first, last and change. |
+| `save_body_estimate` | Store a body composition estimate with its method, formula version, inputs and provenance. It computes nothing. |
+| `delete_body_measurements` | Delete an assessment with its readings and estimates, or only one estimate with `estimate_id`. The day's bodyweight stays. |
+
+**Which assessment.** With no `assessment_id`, readings go to the date's only
+assessment, or start one when the date has none. A date with several is refused
+and the error names their ids. `new_assessment` starts another one on the same
+day. Context fills blanks and notes are appended; a different device, protocol
+or other context is refused rather than overwritten.
+
+**Units and sites.** Skinfolds are in mm (1 to 150): `pectoral`, `abdominal`,
+`anterior_thigh`, `triceps`, `medial_calf`, `suprailiac`, `subscapular`,
+`midaxillary`. Circumferences are in cm (10 to 300): `lower_abdomen`, `navel`,
+`upper_abdomen`, `neck`, `relaxed_arm`, `flexed_arm`, `mid_thigh`,
+`maximal_calf`, `chest`, `hips`. The ranges only catch typos. `side` (`left` or
+`right`) is part of the measure: sides are never mixed or averaged. A site holds
+at most 10 readings.
+
+**Weight** is not stored here. It is the date's `log_bodyweight` entry, joined
+when read, so two assessments of a day show the same weight.
+
+**The sum** is pectoral + abdominal + anterior thigh medians, all on one side.
+Without the three it is `available: false` with the `missing` sites. Nothing is
+carried over from another date.
+
+**Estimates** are not observations. `metric` is `body_fat_pct`, `fat_mass`,
+`fat_free_mass`, `ffmi` or `skeletal_muscle_mass`; `method` is
+`jackson_pollock_3_siri`, `us_navy`, `lee`, `device` or `other`. `lee` estimates
+only skeletal muscle, and the other two formulas never do, because fat-free mass
+is not skeletal muscle. A formula names the readings it used in `from_readings`;
+one that is missing is refused, not filled in. Their values are stored with the
+estimate, and once a current value differs or is gone the estimate reads
+`stale: true` and leaves the trends. Nothing is recomputed.
+
+Stored in `body_assessments`, `body_readings` and `body_estimates` (migration
+035). Every write can be undone from the history.
+
+In the app, Progreso › Cuerpo has the measurements form, the recent
+assessments and the changes over all of them; opening an assessment corrects or
+deletes it. A field takes repeated readings separated by `/`.
 
 ## Evidence library
 
