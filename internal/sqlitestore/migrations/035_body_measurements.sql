@@ -23,8 +23,9 @@ CREATE INDEX body_assessments_user_date ON body_assessments(user_id, date);
 
 -- body_readings: every reading as taken, repeats included. Skinfolds are in
 -- mm and circumferences in cm. side '' means the person did not say.
+-- AUTOINCREMENT: undo tells a reading from a later equal one by its id.
 CREATE TABLE body_readings (
-	id INTEGER PRIMARY KEY,
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
 	user_id INTEGER NOT NULL REFERENCES users(id),
 	assessment_id INTEGER NOT NULL REFERENCES body_assessments(id),
 	kind TEXT NOT NULL CHECK (kind IN ('skinfold','circumference')),
