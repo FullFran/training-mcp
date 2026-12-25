@@ -5,6 +5,7 @@ import (
 	"errors"
 	"reflect"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -416,6 +417,39 @@ func TestMealTablesRefuseBadRows(t *testing.T) {
 	} {
 		if _, err := store.db.Exec(sql); err == nil {
 			t.Errorf("%s was stored", name)
+		}
+	}
+}
+
+// Of two changes made at once from the same targets, one is refused: neither
+// overwrites the other unseen.
+func TestConcurrentTargetChangesDoNotOverwrite(t *testing.T) {
+	ctx := context.Background()
+	_, svc, _ := newBodyweightService(t)
+	for i := range 60 {
+		base := float64(1000 + 10*i)
+		if _, err := svc.SetGoals(ctx, training.GoalsInput{Set: training.Nutrients{Kcal: num(base)}}); err != nil {
+			t.Fatal(err)
+		}
+		start, errs := make(chan struct{}), make([]error, 2)
+		var wg sync.WaitGroup
+		for n := range errs {
+			wg.Go(func() {
+				<-start
+				_, errs[n] = svc.SetGoals(ctx, training.GoalsInput{Set: training.Nutrients{Kcal: num(base + 1 + float64(n))}, Was: &training.Nutrients{Kcal: num(base)}})
+			})
+		}
+		close(start)
+		wg.Wait()
+		won := 0
+		if errs[0] != nil {
+			won = 1
+		}
+		if errs[won] != nil || !errors.Is(errs[1-won], training.ErrValidation) {
+			t.Fatalf("round %d: errors = %v", i, errs)
+		}
+		if g, err := svc.Goals(ctx); err != nil || *g.Kcal != base+1+float64(won) {
+			t.Fatalf("round %d: goals = %+v, %v", i, g, err)
 		}
 	}
 }

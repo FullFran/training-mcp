@@ -508,7 +508,8 @@ type MealStore interface {
 	NutritionGoals(context.Context) ([]NutritionGoals, error)
 	// PatchNutritionGoals starts a set on a date from the one in force then,
 	// if there is none, and changes the named nutrients in it. nil clears one.
-	PatchNutritionGoals(ctx context.Context, date string, changes map[string]*float64) error
+	// It calls check with the targets in force in the same transaction.
+	PatchNutritionGoals(ctx context.Context, date string, changes map[string]*float64, check func(Nutrients) error) error
 }
 
 func (s *Service) meals() (MealStore, error) {
@@ -793,19 +794,22 @@ func (s *Service) SetGoals(ctx context.Context, in GoalsInput) (*NutritionGoals,
 		now = current.Nutrients
 	}
 	for name, want := range changes {
-		have := now.Of(name)
-		if equalValue(have, want) {
-			continue
-		}
-		same = false
-		if in.Was != nil && !equalValue(have, in.Was.Of(name)) {
-			return nil, fmt.Errorf("%w: the %s target changed after this was proposed; read it with get_nutrition_goals and send the change again", ErrValidation, name)
-		}
+		same = same && equalValue(now.Of(name), want)
 	}
 	if same {
 		return current, nil
 	}
-	if err = ms.PatchNutritionGoals(ctx, s.Today(), changes); err != nil {
+	err = ms.PatchNutritionGoals(ctx, s.Today(), changes, func(now Nutrients) error {
+		for name, want := range changes {
+			have := now.Of(name)
+			if in.Was == nil || equalValue(have, want) || equalValue(have, in.Was.Of(name)) {
+				continue
+			}
+			return fmt.Errorf("%w: the %s target changed after this was proposed; read it with get_nutrition_goals and send the change again", ErrValidation, name)
+		}
+		return nil
+	})
+	if err != nil {
 		return nil, err
 	}
 	return s.Goals(ctx)

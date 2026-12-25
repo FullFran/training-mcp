@@ -217,7 +217,7 @@ func (s *userStore) NutritionGoals(ctx context.Context) ([]training.NutritionGoa
 	return out, rows.Err()
 }
 
-func (s *userStore) PatchNutritionGoals(ctx context.Context, date string, changes map[string]*float64) error {
+func (s *userStore) PatchNutritionGoals(ctx context.Context, date string, changes map[string]*float64, check func(training.Nutrients) error) error {
 	defer s.writing(ctx)()
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -239,6 +239,14 @@ func (s *userStore) PatchNutritionGoals(ctx context.Context, date string, change
 FROM (SELECT * FROM nutrition_goals WHERE user_id=? AND date<? ORDER BY date DESC LIMIT 1) AS p WHERE nutrition_goals.user_id=? AND nutrition_goals.date=?`, s.userID, date, s.userID, date); err != nil {
 			return err
 		}
+	}
+	var now training.Nutrients
+	if err = tx.QueryRowContext(ctx, `SELECT kcal,protein_g,carbs_g,fat_g,fiber_g FROM nutrition_goals WHERE user_id=? AND date=?`, s.userID, date).
+		Scan(&now.Kcal, &now.Protein, &now.Carbs, &now.Fat, &now.Fiber); err != nil {
+		return err
+	}
+	if err = check(now); err != nil {
+		return err
 	}
 	for _, name := range training.NutrientNames {
 		if v, ok := changes[name]; ok {
