@@ -126,7 +126,7 @@ func TestBodyMeasurementWritesUndoExactly(t *testing.T) {
 	ctx := context.Background()
 	w := newIsolationWorld(t)
 	setMode(t, w, training.ApprovalAcceptAll)
-	seed := map[string]any{"assessment_id": w.ids.assessment, "metric": "body_fat_pct", "value": 14, "method": "us_navy", "formula_version": "v1", "from_readings": []string{"skinfold.abdominal"}}
+	seed := map[string]any{"assessment_id": w.ids.assessment, "metric": "body_fat_pct", "value": 14, "method": "us_navy", "formula_version": "v1", "from_readings": []map[string]any{{"name": "skinfold.abdominal", "value": 17.5}}}
 	if r := call(t, w.owner, "save_body_estimate", seed); r.IsError {
 		t.Fatal(stringContent(r))
 	}
@@ -134,7 +134,7 @@ func TestBodyMeasurementWritesUndoExactly(t *testing.T) {
 	for tool, args := range map[string]map[string]any{
 		"log_body_measurements":     {"idempotency_key": "u", "assessment_id": w.ids.assessment, "readings": []map[string]any{readingArg("circumference", "neck", "cm", 38)}},
 		"correct_body_measurements": {"assessment_id": w.ids.assessment, "readings": []map[string]any{readingArg("skinfold", "abdominal", "mm", 25)}},
-		"save_body_estimate":        {"assessment_id": w.ids.assessment, "metric": "body_fat_pct", "value": 20, "method": "us_navy", "formula_version": "v1", "from_readings": []string{"skinfold.abdominal"}},
+		"save_body_estimate":        {"assessment_id": w.ids.assessment, "metric": "body_fat_pct", "value": 20, "method": "us_navy", "formula_version": "v1", "from_readings": []map[string]any{{"name": "skinfold.abdominal", "value": 17.5}}},
 		"delete_body_measurements":  {"assessment_id": w.ids.assessment},
 	} {
 		result := structured(t, call(t, w.owner, tool, args))

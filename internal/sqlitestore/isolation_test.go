@@ -501,7 +501,7 @@ var readCases = map[string]func(context.Context, training.UserStore) (any, error
 		return u.Bodyweights(c, "2026-01-01", "2026-12-31")
 	},
 	"BodyAssessments": func(c context.Context, u training.UserStore) (any, error) {
-		return u.BodyAssessments(c, "2026-01-01", "2026-12-31", 50)
+		return u.BodyAssessments(c, "2026-01-01", "2026-12-31")
 	},
 }
 

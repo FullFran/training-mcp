@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
@@ -47,8 +48,11 @@ var methodLabels = map[string]string{
 }
 
 // MeasureField is one site's text input: its readings separated by "/".
+// Was is the stored value an assessment's page showed, sent back with the form
+// so a save writes only what the person changed on it. The log form has none.
 type MeasureField struct {
 	Name, Label, Value string
+	Was                *string
 }
 
 // MeasureForm is the fields of a measurements form, blank or as typed.
@@ -56,6 +60,8 @@ type MeasureForm struct {
 	Key, Date, Time, Fasted, Device, Protocol, MeasuredBy, Note, Side string
 	New                                                               bool
 	Folds, Girths                                                     []MeasureField
+	// Was are the context fields as stored, by name, on an assessment's page.
+	Was map[string]string
 	// CanForgetFasted offers "sin indicar", which a correction cannot restore.
 	CanForgetFasted bool
 }
@@ -123,21 +129,26 @@ func newMeasureForm(today string) MeasureForm {
 	return f
 }
 
-// typed fills the form with what was sent, so a refusal loses nothing.
+// typed fills the form with the fields sent, so a refusal loses nothing.
 func (f MeasureForm) typed(v url.Values) MeasureForm {
-	f.Key = cmp.Or(v.Get("key"), f.Key)
-	f.Date, f.Time, f.Fasted, f.Device, f.Protocol = v.Get("date"), v.Get("time"), v.Get("fasted"), v.Get("device"), v.Get("protocol")
-	f.MeasuredBy, f.Note, f.Side, f.New = v.Get("measured_by"), v.Get("note"), v.Get("side"), v.Get("new") == "1"
+	f.New = v.Get("new") == "1"
+	for name, to := range map[string]*string{"key": &f.Key, "date": &f.Date, "time": &f.Time, "fasted": &f.Fasted, "device": &f.Device,
+		"protocol": &f.Protocol, "measured_by": &f.MeasuredBy, "note": &f.Note, "side": &f.Side} {
+		if v.Has(name) {
+			*to = v.Get(name)
+		}
+	}
 	for _, fields := range [][]MeasureField{f.Folds, f.Girths} {
 		for i := range fields {
-			fields[i].Value = v.Get(fields[i].Name)
+			if v.Has(fields[i].Name) {
+				fields[i].Value = v.Get(fields[i].Name)
+			}
 		}
 	}
 	return f
 }
 
-// measureStats reads every assessment, up to the history's limit, so the
-// changes span years.
+// measureStats reads every assessment, so the changes span years.
 func (s *Server) measureStats(ctx context.Context, svc *training.Service, today string) (MeasureStats, error) {
 	out := MeasureStats{Form: newMeasureForm(today)}
 	h, err := svc.BodyMeasurements(ctx, "0001-01-01", today)
@@ -316,6 +327,9 @@ func measureSites(form url.Values, have []training.BodySite) ([]training.BodySit
 			}) {
 				return nil, measureLabel(group.kind, site, siteSide) + ": ya tiene lecturas; cámbialas en su campo."
 			}
+			if siteSide == "" && slices.ContainsFunc(have, func(b training.BodySite) bool { return b.Kind == group.kind && b.Site == site }) {
+				return nil, measureLabel(group.kind, site, "") + ": ya tiene lecturas de un lado; cámbialas en su campo o indica el otro lado."
+			}
 			if message := read(group.kind, site, siteSide, name, nil); message != "" {
 				return nil, message
 			}
@@ -374,7 +388,7 @@ func (s *Server) logMeasures(w http.ResponseWriter, r *http.Request) {
 	_, err := s.service(r.Context()).LogBodyMeasurements(r.Context(), training.BodyLogInput{
 		Key: form.Get("key"), NewAssessment: form.Get("new") == "1", Date: form.Get("date"), Sites: sites,
 		Context: training.BodyContext{Time: form.Get("time"), Fasted: fastedValue(form.Get("fasted")), Device: form.Get("device"),
-			Protocol: form.Get("protocol"), MeasuredBy: form.Get("measured_by"), Note: form.Get("note")},
+			Protocol: form.Get("protocol"), MeasuredBy: form.Get("measured_by"), Note: formText(form.Get("note"))},
 	})
 	switch {
 	case errors.Is(err, training.ErrIdempotencyConflict):
@@ -432,18 +446,22 @@ func (s *Server) measurePage(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) renderMeasure(w http.ResponseWriter, r *http.Request, e training.BodyEntry, status int, message string, typed url.Values) {
 	form := newMeasureForm(e.Date)
+	form.Was = shownContext(e)
 	form.Time, form.Device, form.Protocol, form.MeasuredBy, form.Note = e.Time, e.Device, e.Protocol, e.MeasuredBy, e.Note
-	form.CanForgetFasted = e.Fasted == nil
-	if e.Fasted != nil {
-		form.Fasted = map[bool]string{true: "si", false: "no"}[*e.Fasted]
-	}
+	form.CanForgetFasted, form.Fasted = e.Fasted == nil, form.Was["fasted"]
 	// Stored readings go first, before the sites still blank.
+	for _, fields := range [][]MeasureField{form.Folds, form.Girths} {
+		for i := range fields {
+			fields[i].Was = new(string)
+		}
+	}
 	for _, b := range slices.Backward(e.Sites) {
+		shown := joinReadings(b.Values)
 		fields := &form.Folds
 		if b.Kind == training.KindCircumference {
 			fields = &form.Girths
 		}
-		field := MeasureField{Name: fieldName(b.Key()), Label: measureLabel(b.Kind, b.Site, b.Side), Value: joinReadings(b.Values)}
+		field := MeasureField{Name: fieldName(b.Key()), Label: measureLabel(b.Kind, b.Site, b.Side), Value: shown, Was: &shown}
 		if i := slices.IndexFunc(*fields, func(f MeasureField) bool { return f.Name == field.Name }); i >= 0 {
 			*fields = slices.Delete(*fields, i, i+1)
 		}
@@ -459,8 +477,55 @@ func (s *Server) renderMeasure(w http.ResponseWriter, r *http.Request, e trainin
 	s.render(w, r, "measure.html", pageData{Base: s.base, Today: s.todayDate(), Measure: MeasurePage{Entry: measureEntry(e), Form: form, Error: message}})
 }
 
-// updateMeasure corrects an assessment: only the fields that changed are
-// written.
+// shownContext is an assessment's date and context as its page shows them.
+func shownContext(e training.BodyEntry) map[string]string {
+	out := map[string]string{"date": e.Date, "time": e.Time, "fasted": "", "device": e.Device, "protocol": e.Protocol, "measured_by": e.MeasuredBy, "note": e.Note}
+	if e.Fasted != nil {
+		out["fasted"] = map[bool]string{true: "si", false: "no"}[*e.Fasted]
+	}
+	return out
+}
+
+// formText is a field as typed. Browsers send line breaks as CRLF.
+func formText(v string) string { return strings.TrimSpace(strings.ReplaceAll(v, "\r\n", "\n")) }
+
+// changedFields keeps the fields the person changed on an assessment's page,
+// against what it showed them, and names those that something else changed
+// since: the coach, or the same page open elsewhere.
+func changedFields(form url.Values, e training.BodyEntry) (url.Values, []string) {
+	stored := shownContext(e)
+	labels := map[string]string{"date": "Fecha", "time": "Hora", "fasted": "En ayunas", "device": "Aparato", "protocol": "Protocolo", "measured_by": "Quién midió", "note": "Nota"}
+	blank := newMeasureForm("")
+	for _, f := range append(blank.Folds, blank.Girths...) {
+		labels[f.Name] = f.Label
+	}
+	for _, b := range e.Sites {
+		stored[fieldName(b.Key())], labels[fieldName(b.Key())] = joinReadings(b.Values), measureLabel(b.Kind, b.Site, b.Side)
+	}
+	out := url.Values{"side": {form.Get("side")}}
+	var conflicts []string
+	for _, name := range slices.Sorted(maps.Keys(form)) {
+		if _, context := stored[name]; !context && !strings.HasPrefix(name, "r.") {
+			continue
+		}
+		was := stored[name]
+		if form.Has("was." + name) {
+			was = formText(form.Get("was." + name))
+		}
+		typed := formText(form.Get(name))
+		if typed == was || typed == stored[name] {
+			continue
+		}
+		out.Set(name, typed)
+		if was != stored[name] {
+			conflicts = append(conflicts, cmp.Or(labels[name], "una medida que ya no está"))
+		}
+	}
+	return out, conflicts
+}
+
+// updateMeasure corrects an assessment: only the fields the person changed
+// are written.
 func (s *Server) updateMeasure(w http.ResponseWriter, r *http.Request) {
 	e, ok := s.measureOf(w, r)
 	if !ok {
@@ -470,8 +535,16 @@ func (s *Server) updateMeasure(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	form := r.PostForm
-	message := measureContextError(form, s.todayDate())
+	form, conflicts := changedFields(r.PostForm, e)
+	if len(conflicts) > 0 {
+		s.renderMeasure(w, r, e, http.StatusConflict, "Esta medición cambió desde que abriste la página: "+strings.Join(conflicts, ", ")+". Lo tuyo sigue escrito sin guardar; arriba está lo guardado. Revísalo y vuelve a guardar.", form)
+		return
+	}
+	check := url.Values{"date": {e.Date}, "note": form["note"], "device": form["device"], "protocol": form["protocol"]}
+	if form.Has("date") {
+		check.Set("date", form.Get("date"))
+	}
+	message := measureContextError(check, s.todayDate())
 	var sites []training.BodySiteInput
 	if message == "" {
 		sites, message = measureSites(form, e.Sites)
@@ -480,19 +553,17 @@ func (s *Server) updateMeasure(w http.ResponseWriter, r *http.Request) {
 		s.renderMeasure(w, r, e, http.StatusBadRequest, message, form)
 		return
 	}
-	changed := func(name, stored string) *string {
-		if v := strings.TrimSpace(form.Get(name)); form.Has(name) && v != stored {
-			return &v
+	changed := func(name string) *string {
+		if !form.Has(name) {
+			return nil
 		}
-		return nil
+		v := form.Get(name)
+		return &v
 	}
 	in := training.BodyCorrection{Sites: sites, BodyPatch: training.BodyPatch{
-		Date: changed("date", e.Date), Time: changed("time", e.Time), Device: changed("device", e.Device),
-		Protocol: changed("protocol", e.Protocol), MeasuredBy: changed("measured_by", e.MeasuredBy), Note: changed("note", e.Note),
+		Date: changed("date"), Time: changed("time"), Fasted: fastedValue(form.Get("fasted")), Device: changed("device"),
+		Protocol: changed("protocol"), MeasuredBy: changed("measured_by"), Note: changed("note"),
 	}}
-	if fasted := fastedValue(form.Get("fasted")); fasted != nil && (e.Fasted == nil || *fasted != *e.Fasted) {
-		in.Fasted = fasted
-	}
 	p := in.BodyPatch
 	if len(sites) > 0 || p.Date != nil || p.Time != nil || p.Fasted != nil || p.Device != nil || p.Protocol != nil || p.MeasuredBy != nil || p.Note != nil {
 		_, err := s.service(r.Context()).CorrectBodyMeasurements(r.Context(), e.ID, in)

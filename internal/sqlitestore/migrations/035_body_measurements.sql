@@ -4,8 +4,10 @@
 
 -- body_assessments: one sitting of measurements on a local date. A date may
 -- hold several. Context columns are NULL when the person did not say.
+-- AUTOINCREMENT: a message may name an assessment long after it was deleted,
+-- so its id is never given to another.
 CREATE TABLE body_assessments (
-	id INTEGER PRIMARY KEY,
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
 	user_id INTEGER NOT NULL REFERENCES users(id),
 	date TEXT NOT NULL CHECK (length(date) = 10),
 	time TEXT CHECK (time IS NULL OR length(time) = 5),
@@ -37,7 +39,7 @@ CREATE INDEX body_readings_user ON body_readings(user_id);
 -- inputs is the JSON snapshot of what the value was computed from; an estimate
 -- is stale when a snapshot no longer matches the current observation.
 CREATE TABLE body_estimates (
-	id INTEGER PRIMARY KEY,
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
 	user_id INTEGER NOT NULL REFERENCES users(id),
 	assessment_id INTEGER NOT NULL REFERENCES body_assessments(id),
 	metric TEXT NOT NULL,

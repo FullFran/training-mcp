@@ -139,7 +139,17 @@ func (s *userStore) CorrectBodyAssessment(ctx context.Context, id int64, p train
 		return none, err
 	}
 	for _, site := range p.Sites {
-		if len(site.Values) == 0 && !slices.ContainsFunc(current.Sites, func(have training.BodySite) bool { return have.Key() == site.Key() }) {
+		// The person may not say the side; adding a second, unsided site would
+		// leave the wrong value in place.
+		if site.Side == "" && !hasSite(current.Sites, site.Key()) {
+			for _, side := range []string{training.SideLeft, training.SideRight} {
+				sided := training.NewBodySite(site.Kind, site.Site, side, nil).Key()
+				if hasSite(current.Sites, sided) {
+					return none, fmt.Errorf("%w: the assessment has %s; say which side", training.ErrValidation, sided)
+				}
+			}
+		}
+		if len(site.Values) == 0 && !hasSite(current.Sites, site.Key()) {
 			return none, training.ErrNotFound
 		}
 		if _, err = tx.ExecContext(ctx, `DELETE FROM body_readings WHERE user_id=? AND assessment_id=? AND kind=? AND site=? AND side=?`, s.userID, id, site.Kind, site.Site, site.Side); err != nil {
@@ -156,12 +166,16 @@ func (s *userStore) CorrectBodyAssessment(ctx context.Context, id int64, p train
 	return out, tx.Commit()
 }
 
+func hasSite(sites []training.BodySite, key string) bool {
+	return slices.ContainsFunc(sites, func(b training.BodySite) bool { return b.Key() == key })
+}
+
 func (s *userStore) BodyAssessment(ctx context.Context, id int64) (training.BodyAssessment, error) {
 	return s.bodyAssessment(ctx, s.db, id)
 }
 
-func (s *userStore) BodyAssessments(ctx context.Context, from, to string, limit int) ([]training.BodyAssessment, error) {
-	return s.bodyAssessments(ctx, s.db, `date BETWEEN ? AND ? ORDER BY date DESC, id DESC LIMIT ?`, from, to, limit)
+func (s *userStore) BodyAssessments(ctx context.Context, from, to string) ([]training.BodyAssessment, error) {
+	return s.bodyAssessments(ctx, s.db, `date BETWEEN ? AND ? ORDER BY date, id`, from, to)
 }
 
 // DeleteBodyAssessment removes an assessment with its readings and estimates.
@@ -276,9 +290,8 @@ func (s *userStore) bodyAssessment(ctx context.Context, q queryer, id int64) (tr
 	return list[0], nil
 }
 
-// bodyAssessments reads the user's assessments a condition selects, latest
-// first in the query and oldest first in the result, with their readings and
-// estimates.
+// bodyAssessments reads the user's assessments a condition selects, in its
+// order, with their readings and estimates.
 func (s *userStore) bodyAssessments(ctx context.Context, q queryer, where string, args ...any) ([]training.BodyAssessment, error) {
 	rows, err := q.QueryContext(ctx, `SELECT id,date,time,fasted,device,protocol,measured_by,note FROM body_assessments WHERE user_id=? AND `+where, append([]any{s.userID}, args...)...)
 	if err != nil {
@@ -303,7 +316,6 @@ func (s *userStore) bodyAssessments(ctx context.Context, q queryer, where string
 		return nil, err
 	}
 	rows.Close()
-	slices.Reverse(out)
 	for i := range out {
 		if err := s.readBodyValues(ctx, q, &out[i]); err != nil {
 			return nil, err

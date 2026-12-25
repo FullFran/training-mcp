@@ -2,6 +2,7 @@ package websrv_test
 
 import (
 	"context"
+	"html"
 	"net/http"
 	"net/url"
 	"reflect"
@@ -112,7 +113,7 @@ func TestARefusedMeasureFormKeepsWhatWasTyped(t *testing.T) {
 		form := url.Values{"key": {"k"}, "date": {"2026-08-05"}, "note": {"tras viaje"}}
 		form.Set(tc.field, tc.value)
 		body := post(t, h, base+"/body", form, true).Body.String()
-		if !strings.Contains(body, tc.want) || !strings.Contains(body, `value="tras viaje"`) || !strings.Contains(body, `name="`+tc.field+`"`) {
+		if !strings.Contains(body, tc.want) || !strings.Contains(body, `>tras viaje</textarea>`) || !strings.Contains(body, `name="`+tc.field+`"`) {
 			t.Errorf("%s: want %q and the typed values back:\n%s", name, tc.want, cuerpo(t, body))
 		}
 		if w := post(t, h, base+"/body", form, false); w.Code != http.StatusBadRequest {
@@ -180,5 +181,105 @@ func TestAMeasuresPageListsStoredReadingsBeforeBlankSites(t *testing.T) {
 			t.Fatalf("%s is missing or out of order:\n%s", name, page)
 		}
 		at = i
+	}
+}
+
+// pageForm is an assessment's correction form as a browser sends it back
+// untouched: its inputs, hidden ones included, with CRLF line breaks.
+func pageForm(t *testing.T, page string) url.Values {
+	t.Helper()
+	_, page, _ = strings.Cut(page, "/update")
+	page, _, _ = strings.Cut(page, "</form>")
+	out := url.Values{}
+	for _, m := range regexp.MustCompile(`(?s)<input type="[a-z]+" name="([^"]+)"[^>]* value="([^"]*)"`).FindAllStringSubmatch(page, -1) {
+		out.Set(m[1], strings.ReplaceAll(html.UnescapeString(m[2]), "\n", "\r\n"))
+	}
+	note := regexp.MustCompile(`(?s)<textarea name="note"[^>]*>(.*?)</textarea>`).FindStringSubmatch(page)
+	if note == nil || !out.Has("was.note") || !out.Has("was.r.skinfold.triceps") {
+		t.Fatalf("incomplete form: %v", out)
+	}
+	out.Set("note", strings.ReplaceAll(html.UnescapeString(note[1]), "\n", "\r\n"))
+	out.Set("side", "")
+	return out
+}
+
+func TestSavingAPageOpenedEarlierKeepsWhatWasAddedSince(t *testing.T) {
+	ctx := context.Background()
+	h, svc := newServer(t)
+	log := func(key, note, site string, value float64) int64 {
+		t.Helper()
+		r, err := svc.LogBodyMeasurements(ctx, training.BodyLogInput{Key: key, Date: "2026-08-05", Context: training.BodyContext{Note: note},
+			Sites: []training.BodySiteInput{{Kind: "skinfold", Site: site, Unit: "mm", Values: []float64{value}}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r.Assessment.ID
+	}
+	log("a", "primera", "pectoral", 9)
+	id := log("b", "segunda", "midaxillary", 7)
+	path := base + "/body/" + itoa(id)
+
+	// Untouched, it writes nothing, the note's line break included.
+	before := measuresOf(t, svc)
+	if w := post(t, h, path+"/update", pageForm(t, get(t, h, path).Body.String()), false); w.Code != http.StatusSeeOther {
+		t.Fatalf("untouched page = %d", w.Code)
+	}
+	if got := measuresOf(t, svc); !reflect.DeepEqual(got, before) || got[0].Note != "primera\nsegunda" {
+		t.Fatalf("an untouched page changed the record: %+v", got)
+	}
+
+	stale := pageForm(t, get(t, h, path).Body.String())
+	log("c", "tercera", "pectoral", 10)
+	log("d", "", "abdominal", 17)
+	stale.Set("r.skinfold.triceps", "11")
+	if w := post(t, h, path+"/update", stale, false); w.Code != http.StatusSeeOther {
+		t.Fatalf("stale page = %d %s", w.Code, w.Body)
+	}
+	got := map[string][]float64{}
+	e := measuresOf(t, svc)[0]
+	for _, s := range e.Sites {
+		got[s.Key()] = s.Values
+	}
+	want := map[string][]float64{"skinfold.pectoral": {9, 10}, "skinfold.midaxillary": {7}, "skinfold.abdominal": {17}, "skinfold.triceps": {11}}
+	if !reflect.DeepEqual(got, want) || e.Note != "primera\nsegunda\ntercera" {
+		t.Fatalf("after saving a stale page: %v, %q", got, e.Note)
+	}
+
+	// The same field changed on both sides: nothing is written until it is seen.
+	stale.Set("r.skinfold.pectoral", "8")
+	stale.Set("r.skinfold.abdominal", "16")
+	w := post(t, h, path+"/update", stale, false)
+	page := w.Body.String()
+	if w.Code != http.StatusConflict || !strings.Contains(page, "cambió desde que abriste la página: Abdominal, Pectoral.") {
+		t.Fatalf("a conflict = %d %s", w.Code, page)
+	}
+	if now := measuresOf(t, svc)[0]; !reflect.DeepEqual(now, e) {
+		t.Fatalf("a conflict wrote: %+v", now)
+	}
+	if w = post(t, h, path+"/update", pageForm(t, page), false); w.Code != http.StatusSeeOther {
+		t.Fatalf("saving again = %d", w.Code)
+	}
+	for _, s := range measuresOf(t, svc)[0].Sites {
+		got[s.Key()] = s.Values
+	}
+	want["skinfold.pectoral"], want["skinfold.abdominal"] = []float64{8}, []float64{16}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("after confirming: %v", got)
+	}
+}
+
+func TestAMeasuresFormSentAgainWithAnotherDateIsNotTakenAsARetry(t *testing.T) {
+	h, svc := newServer(t)
+	form := url.Values{"key": {"k"}, "date": {"2026-08-04"}, "r.skinfold.triceps": {"11"}}
+	post(t, h, base+"/body", form, true)
+	form.Set("date", "2026-08-05")
+	body := post(t, h, base+"/body", form, true).Body.String()
+	if !strings.Contains(body, "ya se guardó con otros valores") {
+		t.Fatalf("no notice:\n%s", cuerpo(t, body))
+	}
+	form.Set("key", formKey(t, body))
+	post(t, h, base+"/body", form, true)
+	if got := measuresOf(t, svc); len(got) != 2 {
+		t.Fatalf("stored = %+v", got)
 	}
 }

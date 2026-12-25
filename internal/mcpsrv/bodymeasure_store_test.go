@@ -16,7 +16,7 @@ func (testStore) CorrectBodyAssessment(context.Context, int64, training.BodyPatc
 func (testStore) BodyAssessment(context.Context, int64) (training.BodyAssessment, error) {
 	return training.BodyAssessment{}, training.ErrNotFound
 }
-func (testStore) BodyAssessments(context.Context, string, string, int) ([]training.BodyAssessment, error) {
+func (testStore) BodyAssessments(context.Context, string, string) ([]training.BodyAssessment, error) {
 	return nil, nil
 }
 func (testStore) DeleteBodyAssessment(context.Context, int64) error { return training.ErrNotFound }

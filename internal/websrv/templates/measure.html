@@ -8,12 +8,14 @@
   <label class="field"><span>Aparato</span><input type="text" name="device" maxlength="120" value="{{.Device}}" placeholder="Plicómetro, cinta…"></label>
 </div>
 <label class="field"><span>Protocolo</span><input type="text" name="protocol" maxlength="120" value="{{.Protocol}}"></label>
-<label class="field"><span>Nota</span><input type="text" name="note" maxlength="500" value="{{.Note}}"></label>{{end}}
+<label class="field"><span>Nota</span><textarea name="note" rows="2" maxlength="500">{{.Note}}</textarea></label>{{range $name, $value := .Was}}
+<input type="hidden" name="was.{{$name}}" value="{{$value}}">{{end}}{{end}}
 
 {{define "measure-side"}}<label class="field"><span>Lado (pliegues, brazo, muslo y gemelo)</span><select name="side"><option value="">Sin indicar</option><option value="left"{{if eq .Side "left"}} selected{{end}}>Izquierdo</option><option value="right"{{if eq .Side "right"}} selected{{end}}>Derecho</option></select></label>{{end}}
 
+{{/* An assessment's page sends back what it showed (was.*); the blank form has none. */}}
 {{define "measure-fields"}}<div class="measure-pair">{{range .}}
-  <label class="field"><span>{{.Label}}</span><input type="text" name="{{.Name}}" inputmode="text" maxlength="120" value="{{.Value}}"></label>{{end}}
+  <label class="field"><span>{{.Label}}</span><input type="text" name="{{.Name}}" inputmode="text" maxlength="120" value="{{.Value}}"></label>{{$name := .Name}}{{with .Was}}<input type="hidden" name="was.{{$name}}" value="{{.}}">{{end}}{{end}}
 </div>{{end}}
 
 {{define "measure-record"}}

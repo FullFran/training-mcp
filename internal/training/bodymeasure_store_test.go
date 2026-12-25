@@ -12,7 +12,7 @@ func (*memoryStore) CorrectBodyAssessment(context.Context, int64, BodyPatch) (Bo
 func (*memoryStore) BodyAssessment(context.Context, int64) (BodyAssessment, error) {
 	return BodyAssessment{}, ErrNotFound
 }
-func (*memoryStore) BodyAssessments(context.Context, string, string, int) ([]BodyAssessment, error) {
+func (*memoryStore) BodyAssessments(context.Context, string, string) ([]BodyAssessment, error) {
 	return nil, nil
 }
 func (*memoryStore) DeleteBodyAssessment(context.Context, int64) error { return ErrNotFound }

@@ -19,6 +19,10 @@ func girth(site, side string, values ...float64) training.BodySiteInput {
 	return training.BodySiteInput{Kind: "circumference", Site: site, Side: side, Unit: "cm", Values: values}
 }
 
+func used(name string, value float64) training.BodyReadingUsed {
+	return training.BodyReadingUsed{Name: name, Value: value}
+}
+
 func logBody(t *testing.T, svc *training.Service, in training.BodyLogInput) training.BodyLogResult {
 	t.Helper()
 	out, err := svc.LogBodyMeasurements(context.Background(), in)
@@ -170,7 +174,7 @@ func TestCorrectingOneSiteKeepsTheOthersAndMarksItsEstimatesStale(t *testing.T) 
 		t.Fatal(err)
 	}
 	id := logBody(t, svc, training.BodyLogInput{Key: "1", Sites: []training.BodySiteInput{fold("pectoral", 9), fold("abdominal", 17), fold("anterior_thigh", 12), girth("neck", "", 38)}}).Assessment.ID
-	save := func(metric, method string, from ...string) training.BodyEstimate {
+	save := func(metric, method string, from ...training.BodyReadingUsed) training.BodyEstimate {
 		t.Helper()
 		e, err := svc.SaveBodyEstimate(ctx, training.BodyEstimateInput{AssessmentID: id, Metric: metric, Value: 12, Method: method, FormulaVersion: "v1", Provenance: "test", FromReadings: from,
 			OtherInputs: []training.BodyInput{{Name: "age", Value: 30, Unit: "years"}}})
@@ -179,9 +183,9 @@ func TestCorrectingOneSiteKeepsTheOthersAndMarksItsEstimatesStale(t *testing.T) 
 		}
 		return e
 	}
-	jp := save("body_fat_pct", "jackson_pollock_3_siri", "skinfold.pectoral", "skinfold.abdominal", "skinfold.anterior_thigh")
-	save("body_fat_pct", "us_navy", "circumference.neck")
-	save("fat_mass", "jackson_pollock_3_siri", "skinfold.pectoral", "weight")
+	jp := save("body_fat_pct", "jackson_pollock_3_siri", used("skinfold.pectoral", 9), used("skinfold.abdominal", 17), used("skinfold.anterior_thigh", 12))
+	save("body_fat_pct", "us_navy", used("circumference.neck", 38))
+	save("fat_mass", "jackson_pollock_3_siri", used("skinfold.pectoral", 9), used("weight", 80))
 	if len(jp.Inputs) != 4 || jp.Inputs[0].Value != 9 || !jp.Inputs[0].Observed || jp.Inputs[3].Observed || jp.Unit != "%" {
 		t.Fatalf("inputs = %+v", jp)
 	}
@@ -305,15 +309,20 @@ func TestEstimatesKeepMethodsApartAndNeedTheirInputs(t *testing.T) {
 	ctx := context.Background()
 	_, svc, _ := newBodyweightService(t)
 	id := logBody(t, svc, training.BodyLogInput{Key: "1", Sites: []training.BodySiteInput{fold("pectoral", 9), girth("neck", "", 38)}}).Assessment.ID
-	base := training.BodyEstimateInput{AssessmentID: id, Metric: "body_fat_pct", Value: 12, Method: "us_navy", FormulaVersion: "v1", FromReadings: []string{"circumference.neck"}}
+	base := training.BodyEstimateInput{AssessmentID: id, Metric: "body_fat_pct", Value: 12, Method: "us_navy", FormulaVersion: "v1", FromReadings: []training.BodyReadingUsed{used("circumference.neck", 38)}}
 	for name, tc := range map[string]struct {
 		change func(*training.BodyEstimateInput)
 		want   string
 	}{
-		"muscle from navy":   {func(e *training.BodyEstimateInput) { e.Metric = "skeletal_muscle_mass" }, "fat-free mass is not skeletal muscle"},
-		"fat from lee":       {func(e *training.BodyEstimateInput) { e.Method = "lee" }, "lee estimates only"},
-		"missing reading":    {func(e *training.BodyEstimateInput) { e.FromReadings = []string{"skinfold.abdominal"} }, "missing inputs are not filled in"},
-		"missing weight":     {func(e *training.BodyEstimateInput) { e.FromReadings = []string{"weight"} }, "missing inputs are not filled in"},
+		"muscle from navy": {func(e *training.BodyEstimateInput) { e.Metric = "skeletal_muscle_mass" }, "fat-free mass is not skeletal muscle"},
+		"fat from lee":     {func(e *training.BodyEstimateInput) { e.Method = "lee" }, "lee estimates only"},
+		"missing reading": {func(e *training.BodyEstimateInput) {
+			e.FromReadings = []training.BodyReadingUsed{used("skinfold.abdominal", 17)}
+		}, "missing inputs are not filled in"},
+		"changed reading": {func(e *training.BodyEstimateInput) {
+			e.FromReadings = []training.BodyReadingUsed{used("circumference.neck", 37)}
+		}, "is now 38 cm, not 37"},
+		"missing weight":     {func(e *training.BodyEstimateInput) { e.FromReadings = []training.BodyReadingUsed{used("weight", 80)} }, "missing inputs are not filled in"},
 		"no readings":        {func(e *training.BodyEstimateInput) { e.FromReadings = nil }, "from_readings"},
 		"no version":         {func(e *training.BodyEstimateInput) { e.FormulaVersion = " " }, "formula_version"},
 		"device, no source":  {func(e *training.BodyEstimateInput) { e.Method = "device" }, "provenance is required"},
@@ -389,5 +398,83 @@ func TestMigration035AddsEmptyTablesAndKeepsBodyweight(t *testing.T) {
 		if rows := dumpQuery(t, store.db, `SELECT * FROM `+table); rows != "" {
 			t.Fatalf("%s is not empty: %s", table, rows)
 		}
+	}
+}
+
+func TestAKeyReusedForAnotherDateIsRefused(t *testing.T) {
+	ctx := context.Background()
+	_, svc, _ := newBodyweightService(t)
+	in := training.BodyLogInput{Key: "k", Date: "2026-06-02", Sites: []training.BodySiteInput{fold("triceps", 10)}}
+	logBody(t, svc, in)
+	if again := logBody(t, svc, in); !again.Replayed {
+		t.Fatalf("the same request = %+v, want a replay", again)
+	}
+	in.Date = "2026-06-03"
+	if _, err := svc.LogBodyMeasurements(ctx, in); !errors.Is(err, training.ErrIdempotencyConflict) {
+		t.Fatalf("another date = %v, want a conflict", err)
+	}
+	// A date nobody gave is not part of the request: a retry after midnight.
+	in = training.BodyLogInput{Key: "k2", Date: "2026-06-04", DateAssumed: true, Sites: in.Sites}
+	first := logBody(t, svc, in)
+	in.Date = "2026-06-05"
+	if again := logBody(t, svc, in); !again.Replayed || again.Assessment.ID != first.Assessment.ID {
+		t.Fatalf("a retry after midnight = %+v", again)
+	}
+}
+
+func TestADeletedAssessmentsIDIsNeverGivenToAnother(t *testing.T) {
+	ctx := context.Background()
+	_, svc, _ := newBodyweightService(t)
+	gone := logBody(t, svc, training.BodyLogInput{Key: "a", Date: "2026-06-02", Sites: []training.BodySiteInput{fold("triceps", 10)}}).Assessment.ID
+	if err := svc.DeleteBodyMeasurements(ctx, gone, 0); err != nil {
+		t.Fatal(err)
+	}
+	if next := logBody(t, svc, training.BodyLogInput{Key: "b", Date: "2026-06-09", Sites: []training.BodySiteInput{fold("triceps", 10)}}).Assessment.ID; next == gone {
+		t.Fatalf("assessment %d was given to another", gone)
+	}
+	if _, err := svc.LogBodyMeasurements(ctx, training.BodyLogInput{Key: "c", AssessmentID: gone, Sites: []training.BodySiteInput{fold("chest", 90)}}); err == nil {
+		t.Fatal("a message to the deleted assessment was stored")
+	}
+}
+
+func TestTrendsCoverAssessmentsTheHistoryLeavesOut(t *testing.T) {
+	_, svc, _ := newBodyweightService(t)
+	day := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
+	for i := range training.MaxBodyHistory + 2 {
+		value := 10.0
+		if i == 0 {
+			value = 30
+		}
+		date := day.AddDate(0, 0, i).Format("2006-01-02")
+		logBody(t, svc, training.BodyLogInput{Key: date, Date: date, Sites: []training.BodySiteInput{fold("triceps", value)}})
+	}
+	h := bodyHistory(t, svc, "2024-01-01", "2024-12-31")
+	if !h.Truncated || len(h.Entries) != training.MaxBodyHistory || h.Entries[0].Date != "2024-01-03" {
+		t.Fatalf("truncated = %v, %d entries from %s", h.Truncated, len(h.Entries), h.Entries[0].Date)
+	}
+	if tr := trendOf(h, "skinfold.triceps"); tr == nil || tr.First.Value != 30 || tr.Change != -20 || tr.Count != training.MaxBodyHistory+2 {
+		t.Fatalf("trend = %+v", tr)
+	}
+}
+
+func TestACorrectionNamesTheSideAndNoDateIsInTheFuture(t *testing.T) {
+	ctx := context.Background()
+	store, svc, _ := newBodyweightService(t)
+	right := fold("triceps", 10)
+	right.Side = "right"
+	id := logBody(t, svc, training.BodyLogInput{Key: "a", Sites: []training.BodySiteInput{right}}).Assessment.ID
+	before := dumpAll(t, store)
+	if _, err := svc.CorrectBodyMeasurements(ctx, id, training.BodyCorrection{Sites: []training.BodySiteInput{fold("triceps", 12)}}); !errors.Is(err, training.ErrValidation) || !strings.Contains(err.Error(), "say which side") {
+		t.Fatalf("correcting without the side = %v", err)
+	}
+	future := "2999-01-01"
+	if _, err := svc.CorrectBodyMeasurements(ctx, id, training.BodyCorrection{BodyPatch: training.BodyPatch{Date: &future}}); !errors.Is(err, training.ErrValidation) {
+		t.Fatalf("moving to the future = %v", err)
+	}
+	if _, err := svc.LogBodyMeasurements(ctx, training.BodyLogInput{Key: "b", Date: future, Sites: []training.BodySiteInput{right}}); !errors.Is(err, training.ErrValidation) {
+		t.Fatalf("logging in the future = %v", err)
+	}
+	if dumpAll(t, store) != before {
+		t.Fatal("a refused write changed rows")
 	}
 }

@@ -164,8 +164,10 @@ type BodyLogInput struct {
 	AssessmentID  int64
 	NewAssessment bool
 	Date          string
-	Context       BodyContext
-	Sites         []BodySiteInput
+	// DateAssumed says Date is the day of the call, not one the person gave.
+	DateAssumed bool
+	Context     BodyContext
+	Sites       []BodySiteInput
 }
 
 // BodyLogRecord is a validated BodyLogInput. Date is empty when the record
@@ -224,8 +226,15 @@ type BodyInput struct {
 	Observed bool    `json:"observed"`
 }
 
-// BodyEstimateInput is an estimate to store. FromReadings names observations
-// by key; their current values are read from the assessment.
+// BodyReadingUsed is an observation an estimate was computed from: its key and
+// the value the computation used (a site's median, or the weight in kg).
+type BodyReadingUsed struct {
+	Name  string
+	Value float64
+}
+
+// BodyEstimateInput is an estimate to store. FromReadings must match the
+// assessment's current values.
 type BodyEstimateInput struct {
 	AssessmentID   int64
 	Metric         string
@@ -233,7 +242,7 @@ type BodyEstimateInput struct {
 	Method         string
 	FormulaVersion string
 	Provenance     string
-	FromReadings   []string
+	FromReadings   []BodyReadingUsed
 	OtherInputs    []BodyInput
 }
 
@@ -267,9 +276,9 @@ type BodyStore interface {
 	// site to remove that is not there.
 	CorrectBodyAssessment(ctx context.Context, id int64, patch BodyPatch) (BodyAssessment, error)
 	BodyAssessment(ctx context.Context, id int64) (BodyAssessment, error)
-	// BodyAssessments are the latest limit assessments of from..to, both
-	// included, oldest first.
-	BodyAssessments(ctx context.Context, from, to string, limit int) ([]BodyAssessment, error)
+	// BodyAssessments are the assessments of from..to, both included, oldest
+	// first.
+	BodyAssessments(ctx context.Context, from, to string) ([]BodyAssessment, error)
 	// DeleteBodyAssessment removes an assessment, its readings and estimates.
 	DeleteBodyAssessment(ctx context.Context, id int64) error
 	// PutBodyEstimate stores an estimate, replacing the one with the same
@@ -288,10 +297,12 @@ func (s *Service) LogBodyMeasurements(ctx context.Context, in BodyLogInput) (Bod
 		return BodyLogResult{}, fmt.Errorf("%w: give assessment_id or new_assessment, not both", ErrValidation)
 	}
 	if in.Date == "" && in.AssessmentID == 0 {
-		in.Date = s.Today()
+		in.Date, in.DateAssumed = s.Today(), true
 	}
-	if in.Date != "" && !validDate(in.Date) {
-		return BodyLogResult{}, fmt.Errorf("%w: date must be YYYY-MM-DD", ErrValidation)
+	if in.Date != "" {
+		if err := s.checkBodyDate(in.Date); err != nil {
+			return BodyLogResult{}, err
+		}
 	}
 	c, err := normalizeBodyContext(in.Context)
 	if err != nil {
@@ -304,21 +315,36 @@ func (s *Service) LogBodyMeasurements(ctx context.Context, in BodyLogInput) (Bod
 	if len(sites) == 0 && c == (BodyContext{}) {
 		return BodyLogResult{}, fmt.Errorf("%w: give at least one reading", ErrValidation)
 	}
-	// As in log_sets, the date stays out: a retry after midnight is the same
-	// request.
+	// An assumed date stays out: a retry after midnight is the same request. A
+	// date the person gave is part of what they asked.
+	said := in.Date
+	if in.DateAssumed {
+		said = ""
+	}
 	canonical, err := json.Marshal(struct {
 		Op    string      `json:"op"`
 		ID    int64       `json:"id"`
 		New   bool        `json:"new"`
+		Date  string      `json:"date"`
 		C     BodyContext `json:"context"`
 		Sites []BodySite  `json:"sites"`
-	}{"body.log", in.AssessmentID, in.NewAssessment, c, sites})
+	}{"body.log", in.AssessmentID, in.NewAssessment, said, c, sites})
 	if err != nil {
 		return BodyLogResult{}, err
 	}
 	sum := sha256.Sum256(canonical)
 	return s.store.LogBodyReadings(ctx, BodyLogRecord{Key: key, Fingerprint: hex.EncodeToString(sum[:]),
 		AssessmentID: in.AssessmentID, NewAssessment: in.NewAssessment, Date: in.Date, Context: c, Sites: sites})
+}
+
+func (s *Service) checkBodyDate(date string) error {
+	if !validDate(date) {
+		return fmt.Errorf("%w: date must be YYYY-MM-DD", ErrValidation)
+	}
+	if date > s.Today() {
+		return fmt.Errorf("%w: date must not be in the future", ErrValidation)
+	}
+	return nil
 }
 
 // BodyCorrection is a patch as given, before validation.
@@ -333,8 +359,10 @@ func (s *Service) CorrectBodyMeasurements(ctx context.Context, id int64, in Body
 		return BodyAssessment{}, fmt.Errorf("%w: assessment_id must be positive", ErrValidation)
 	}
 	p := in.BodyPatch
-	if p.Date != nil && !validDate(*p.Date) {
-		return BodyAssessment{}, fmt.Errorf("%w: date must be YYYY-MM-DD", ErrValidation)
+	if p.Date != nil {
+		if err := s.checkBodyDate(*p.Date); err != nil {
+			return BodyAssessment{}, err
+		}
 	}
 	c := BodyContext{}
 	for _, f := range []struct {
@@ -381,7 +409,8 @@ func (s *Service) BodyMeasurement(ctx context.Context, id int64) (BodyEntry, err
 
 // BodyMeasurements reads the assessments of from..to. To defaults to today and
 // from to the 366 days ending on to; any length is allowed, so years compare,
-// and only the latest MaxBodyHistory assessments are returned.
+// and only the latest MaxBodyHistory assessments are returned. The trends
+// cover the whole range.
 func (s *Service) BodyMeasurements(ctx context.Context, from, to string) (BodyHistory, error) {
 	if to == "" {
 		to = s.Today()
@@ -399,14 +428,11 @@ func (s *Service) BodyMeasurements(ctx context.Context, from, to string) (BodyHi
 	if from > to {
 		return BodyHistory{}, fmt.Errorf("%w: from must not be after to", ErrValidation)
 	}
-	list, err := s.store.BodyAssessments(ctx, from, to, MaxBodyHistory+1)
+	list, err := s.store.BodyAssessments(ctx, from, to)
 	if err != nil {
 		return BodyHistory{}, err
 	}
 	out := BodyHistory{From: from, To: to, Entries: []BodyEntry{}}
-	if len(list) > MaxBodyHistory {
-		out.Truncated, list = true, list[len(list)-MaxBodyHistory:]
-	}
 	if len(list) > 0 {
 		weights, err := s.store.Bodyweights(ctx, list[0].Date, to)
 		if err != nil {
@@ -417,6 +443,9 @@ func (s *Service) BodyMeasurements(ctx context.Context, from, to string) (BodyHi
 		}
 	}
 	out.Trends = bodyTrends(out.Entries)
+	if n := len(out.Entries); n > MaxBodyHistory {
+		out.Truncated, out.Entries = true, out.Entries[n-MaxBodyHistory:]
+	}
 	return out, nil
 }
 
@@ -475,13 +504,19 @@ func (s *Service) SaveBodyEstimate(ctx context.Context, in BodyEstimateInput) (B
 	current := entry.observed()
 	inputs := []BodyInput{}
 	seen := map[string]bool{}
-	for _, name := range in.FromReadings {
+	for _, used := range in.FromReadings {
+		name := used.Name
 		got, ok := current[name]
 		if !ok {
 			return fail("the assessment has no %q; missing inputs are not filled in", name)
 		}
 		if seen[name] {
 			return fail("input %q is repeated", name)
+		}
+		// An approval can come after a correction: a value computed from what
+		// the reading used to be is not stored as current.
+		if !(math.Abs(got.Value-used.Value) < 0.01) {
+			return fail("%q is now %g %s, not %g; compute the estimate again", name, got.Value, got.Unit, used.Value)
 		}
 		seen[name] = true
 		inputs = append(inputs, got)

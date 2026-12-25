@@ -39,6 +39,8 @@ type LogBodyMeasurementsInput struct {
 	MeasuredBy     string              `json:"measured_by,omitempty" jsonschema:"self, or assisted when someone else measured; only if the person said it."`
 	Note           string              `json:"note,omitempty" jsonschema:"Other context the person gave; at most 500 characters. Added to the assessment's note."`
 	Readings       []BodyReadingsInput `json:"readings" jsonschema:"One item per site and side."`
+	// DateAssumed is set by resolve, never by the caller: it is not in the schema.
+	DateAssumed bool `json:"date_assumed,omitempty"`
 }
 
 func (in LogBodyMeasurementsInput) idempotencyKeyed() bool { return in.IdempotencyKey != "" }
@@ -46,7 +48,7 @@ func (in LogBodyMeasurementsInput) idempotencyKeyed() bool { return in.Idempoten
 // resolve fixes a dateless record to the day it was said.
 func (in *LogBodyMeasurementsInput) resolve(_ context.Context, svc *training.Service) error {
 	if in.Date == "" && in.AssessmentID == 0 {
-		in.Date = svc.Today()
+		in.Date, in.DateAssumed = svc.Today(), true
 	}
 	return nil
 }
@@ -92,7 +94,7 @@ type BodyMeasurementHistoryOut struct {
 	To         string               `json:"to"`
 	WeightUnit string               `json:"weight_unit"`
 	Entries    []BodyEntryOut       `json:"entries" jsonschema:"Oldest first."`
-	Trends     []training.BodyTrend `json:"trends" jsonschema:"First, last and change (last minus first) of each measure in the range. Weight is in kg. A side, or an estimate's method and formula version, is part of the measure."`
+	Trends     []training.BodyTrend `json:"trends" jsonschema:"First, last and change (last minus first) of each measure over the whole range, older assessments left out of entries included. Weight is in kg. A side, or an estimate's method and formula version, is part of the measure."`
 	Truncated  bool                 `json:"truncated" jsonschema:"True when older assessments in the range were left out: ask for an earlier to."`
 }
 
@@ -102,6 +104,11 @@ type BodyEstimateOtherInput struct {
 	Unit  string  `json:"unit" jsonschema:"Such as cm or years."`
 }
 
+type BodyEstimateReading struct {
+	Name  string  `json:"name" jsonschema:"kind.site or kind.site.side, such as skinfold.pectoral or circumference.relaxed_arm.left; or weight for the day's bodyweight."`
+	Value float64 `json:"value" jsonschema:"The value you computed with: the site's median, or the weight in kg."`
+}
+
 type SaveBodyEstimateInput struct {
 	AssessmentID   int64                    `json:"assessment_id"`
 	Metric         string                   `json:"metric" jsonschema:"body_fat_pct (%), fat_mass (kg), fat_free_mass (kg), ffmi (kg/m2) or skeletal_muscle_mass (kg). Fat-free mass is not skeletal muscle."`
@@ -109,7 +116,7 @@ type SaveBodyEstimateInput struct {
 	Method         string                   `json:"method" jsonschema:"jackson_pollock_3_siri, us_navy, lee (skeletal muscle only), device (a scale's own reading) or other."`
 	FormulaVersion string                   `json:"formula_version" jsonschema:"The exact equation, such as 'JP3 men 1978 + Siri 1961', or the device model. Values with different versions are never compared."`
 	Provenance     string                   `json:"provenance,omitempty" jsonschema:"Who or what produced the value. Required for device and other."`
-	FromReadings   []string                 `json:"from_readings,omitempty" jsonschema:"The assessment's observations the value was computed from: kind.site or kind.site.side, such as skinfold.pectoral or circumference.neck, and weight for the day's bodyweight. Their current values are stored with the estimate. Required for a formula."`
+	FromReadings   []BodyEstimateReading    `json:"from_readings,omitempty" jsonschema:"The assessment's observations the value was computed from, with the values used. Refused when one no longer matches the assessment. Required for a formula."`
 	OtherInputs    []BodyEstimateOtherInput `json:"other_inputs,omitempty" jsonschema:"Inputs that are not observations of the assessment, as the person stated them."`
 }
 
@@ -147,13 +154,14 @@ func addBodyMeasureTools(s *mcp.Server, w *writes, service training.ServiceFor) 
 	}
 
 	logSchema := mustInputSchema[LogBodyMeasurementsInput]()
+	delete(logSchema.Properties, "date_assumed")
 	logSchema.Properties["idempotency_key"].Pattern = `.*\S.*`
 	logSchema.Properties["idempotency_key"].MaxLength = jsonschema.Ptr(128)
 	logSchema.Properties["date"].Pattern = datePattern
 	logSchema.Properties["measured_by"].Enum = []any{training.MeasuredBySelf, training.MeasuredByAssisted}
 	readings(logSchema, 1)
 	addWrite(w, &mcp.Tool{Name: "log_body_measurements", Description: "Record skinfolds (mm) and circumferences (cm) the person gives, on any day, with or without a workout. Several messages build one assessment: readings go to the date's assessment, or to assessment_id, and add to what it has without replacing it. A date with several assessments needs assessment_id. Bodyweight goes in log_bodyweight and appears in the assessment of its date. To fix a wrong value use correct_body_measurements, not this. Never fill in a site the person did not give.", InputSchema: logSchema}, "body.log", func(ctx context.Context, svc *training.Service, in LogBodyMeasurementsInput) (LogBodyMeasurementsOut, error) {
-		result, err := svc.LogBodyMeasurements(ctx, training.BodyLogInput{Key: in.IdempotencyKey, AssessmentID: in.AssessmentID, NewAssessment: in.NewAssessment, Date: in.Date,
+		result, err := svc.LogBodyMeasurements(ctx, training.BodyLogInput{Key: in.IdempotencyKey, AssessmentID: in.AssessmentID, NewAssessment: in.NewAssessment, Date: in.Date, DateAssumed: in.DateAssumed,
 			Context: training.BodyContext{Time: in.Time, Fasted: in.Fasted, Device: in.Device, Protocol: in.Protocol, MeasuredBy: in.MeasuredBy, Note: in.Note},
 			Sites:   bodySiteInputs(in.Readings)})
 		if err != nil {
@@ -169,7 +177,7 @@ func addBodyMeasureTools(s *mcp.Server, w *writes, service training.ServiceFor) 
 	correctSchema := mustInputSchema[CorrectBodyMeasurementsInput]()
 	setPositiveID(correctSchema.Properties["assessment_id"])
 	readings(correctSchema, 0)
-	addWriteBy(w, &mcp.Tool{Name: "correct_body_measurements", Description: "Correct a recorded assessment: replace the readings of the sites given, or its date and context. Everything not given stays as it is. Estimates computed from a corrected value become stale; nothing is recomputed.", InputSchema: correctSchema}, correctBodyAction, func(ctx context.Context, svc *training.Service, in CorrectBodyMeasurementsInput) (CorrectBodyMeasurementsOut, error) {
+	addWriteBy(w, &mcp.Tool{Name: "correct_body_measurements", Description: "Correct a recorded assessment: replace the readings of the sites given, or its date and context. Everything not given stays as it is. A site recorded with a side needs its side. Estimates computed from a corrected value become stale; nothing is recomputed.", InputSchema: correctSchema}, correctBodyAction, func(ctx context.Context, svc *training.Service, in CorrectBodyMeasurementsInput) (CorrectBodyMeasurementsOut, error) {
 		_, err := svc.CorrectBodyMeasurements(ctx, in.AssessmentID, training.BodyCorrection{
 			BodyPatch: training.BodyPatch{Date: in.Date, Time: in.Time, Fasted: in.Fasted, Device: in.Device, Protocol: in.Protocol, MeasuredBy: in.MeasuredBy, Note: in.Note},
 			Sites:     bodySiteInputs(in.Readings)})
@@ -209,8 +217,12 @@ func addBodyMeasureTools(s *mcp.Server, w *writes, service training.ServiceFor) 
 		for _, o := range in.OtherInputs {
 			other = append(other, training.BodyInput{Name: o.Name, Value: o.Value, Unit: o.Unit})
 		}
+		used := make([]training.BodyReadingUsed, 0, len(in.FromReadings))
+		for _, r := range in.FromReadings {
+			used = append(used, training.BodyReadingUsed{Name: r.Name, Value: r.Value})
+		}
 		e, err := svc.SaveBodyEstimate(ctx, training.BodyEstimateInput{AssessmentID: in.AssessmentID, Metric: in.Metric, Value: in.Value, Method: in.Method,
-			FormulaVersion: in.FormulaVersion, Provenance: in.Provenance, FromReadings: in.FromReadings, OtherInputs: other})
+			FormulaVersion: in.FormulaVersion, Provenance: in.Provenance, FromReadings: used, OtherInputs: other})
 		if err != nil {
 			return SaveBodyEstimateOut{}, err
 		}

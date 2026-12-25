@@ -493,9 +493,9 @@ Skinfolds and circumferences (#150), on any day, with or without a workout. An
 
 | Tool | What it does |
 |---|---|
-| `log_body_measurements` | Add readings (one or more per site) and optional context to an assessment. Keyed by `idempotency_key`, so a retry stores nothing new. It never replaces a reading. |
-| `correct_body_measurements` | Replace the readings of the sites given, or the date and context. An empty `values` removes the site. The rest stays as it is. |
-| `body_measurement_history` | The assessments of a date range (default the last 366 days, any length, latest 100): every reading, the median per site, that day's bodyweight, the three-site sum, the stored estimates, and each measure's first, last and change. |
+| `log_body_measurements` | Add readings (one or more per site) and optional context to an assessment. Keyed by `idempotency_key`, so a retry stores nothing new; the same key with other readings or another stated date is refused. It never replaces a reading. |
+| `correct_body_measurements` | Replace the readings of the sites given, or the date and context. An empty `values` removes the site. A site recorded with a side needs its side. The rest stays as it is. |
+| `body_measurement_history` | The assessments of a date range (default the last 366 days, any length, latest 100): every reading, the median per site, that day's bodyweight, the three-site sum, the stored estimates, and each measure's first, last and change over the whole range. |
 | `save_body_estimate` | Store a body composition estimate with its method, formula version, inputs and provenance. It computes nothing. |
 | `delete_body_measurements` | Delete an assessment with its readings and estimates, or only one estimate with `estimate_id`. The day's bodyweight stays. |
 
@@ -503,7 +503,8 @@ Skinfolds and circumferences (#150), on any day, with or without a workout. An
 assessment, or start one when the date has none. A date with several is refused
 and the error names their ids. `new_assessment` starts another one on the same
 day. Context fills blanks and notes are appended; a different device, protocol
-or other context is refused rather than overwritten.
+or other context is refused rather than overwritten. Dates in the future are
+refused, and the id of a deleted assessment is never given to another.
 
 **Units and sites.** Skinfolds are in mm (1 to 150): `pectoral`, `abdominal`,
 `anterior_thigh`, `triceps`, `medial_calf`, `suprailiac`, `subscapular`,
@@ -524,9 +525,10 @@ carried over from another date.
 `fat_free_mass`, `ffmi` or `skeletal_muscle_mass`; `method` is
 `jackson_pollock_3_siri`, `us_navy`, `lee`, `device` or `other`. `lee` estimates
 only skeletal muscle, and the other two formulas never do, because fat-free mass
-is not skeletal muscle. A formula names the readings it used in `from_readings`;
-one that is missing is refused, not filled in. Their values are stored with the
-estimate, and once a current value differs or is gone the estimate reads
+is not skeletal muscle. A formula names the readings it used in `from_readings`,
+each with the value used; one that is missing, or that no longer matches the
+assessment when the write is approved, is refused. Their values are stored with
+the estimate, and once a current value differs or is gone the estimate reads
 `stale: true` and leaves the trends. Nothing is recomputed.
 
 Stored in `body_assessments`, `body_readings` and `body_estimates` (migration
@@ -534,7 +536,9 @@ Stored in `body_assessments`, `body_readings` and `body_estimates` (migration
 
 In the app, Progreso › Cuerpo has the measurements form, the recent
 assessments and the changes over all of them; opening an assessment corrects or
-deletes it. A field takes repeated readings separated by `/`.
+deletes it. Saving writes only the fields changed on the page; if one of them was
+also changed elsewhere since it was opened, nothing is saved until it is
+reviewed. A field takes repeated readings separated by `/`.
 
 ## Evidence library
 
