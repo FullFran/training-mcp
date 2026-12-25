@@ -8,6 +8,7 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -58,8 +59,8 @@ type MealItemView struct {
 	Seen, Key                      string
 }
 
-// MealField is a number input.
-type MealField struct{ Name, Label, Value string }
+// MealField is a number input. Was is the stored value its form is based on.
+type MealField struct{ Name, Label, Value, Was string }
 
 // MealAddForm is the form to add one item: a search, then the chosen food or
 // something typed by hand.
@@ -84,6 +85,7 @@ type FoodResult struct{ ID, Name, Detail string }
 type MealPage struct {
 	ID                           int64
 	Error                        string
+	Whole                        string
 	Day                          string
 	Date, Time, Type, Note, Seen string
 	Key                          string
@@ -127,8 +129,15 @@ func typedFields(form url.Values) []MealField {
 	return out
 }
 
+// thousands is a number that could be thousands written the Spanish way, 2.000,
+// or a decimal: it is refused, never read as 2.
+var thousands = regexp.MustCompile(`^[1-9]\d{0,2}([.,]\d{3})+$`)
+
 // mealNumber reads a number with a comma or a point; blank is nil.
 func mealNumber(v string) (*float64, bool) {
+	if thousands.MatchString(strings.TrimSpace(v)) {
+		return nil, false
+	}
 	v = strings.ReplaceAll(strings.TrimSpace(v), ",", ".")
 	if v == "" {
 		return nil, true
@@ -149,7 +158,7 @@ func formNutrients(form url.Values) (training.Nutrients, bool) {
 	return out, true
 }
 
-const badMealNumber = "Escribe los números sin letras, como 150 o 9,5. Si no lo sabes, déjalo vacío."
+const badMealNumber = "Escribe los números sin letras ni puntos de millares, como 2000 o 9,5. Si no lo sabes, déjalo vacío."
 
 // formMealItem reads the item of an add or a correction, and says what is
 // wrong with it.
@@ -239,7 +248,7 @@ func totalRows(d training.NutritionDay) []NutrientRow {
 func dayWarnings(d training.NutritionDay) []string {
 	var out []string
 	if d.UnknownPortions > 0 {
-		out = append(out, counted(d.UnknownPortions, "alimento sin cantidad", "alimentos sin cantidad")+": sus valores no se pueden calcular.")
+		out = append(out, counted(d.UnknownPortions, "alimento sin cantidad", "alimentos sin cantidad")+".")
 	}
 	if len(d.Incomplete) > 0 {
 		names := make([]string, len(d.Incomplete))
@@ -277,6 +286,9 @@ func (s *Server) mealsPage(w http.ResponseWriter, r *http.Request) {
 // come back in it too, marked by "goals".
 func (s *Server) renderMeals(w http.ResponseWriter, r *http.Request, date string, status int, message string, form url.Values) {
 	ctx, svc := r.Context(), s.service(r.Context())
+	if date != "" && date < "1900" {
+		date = "0"
+	}
 	day, err := svc.DailyNutrition(ctx, date)
 	if errors.Is(err, training.ErrValidation) {
 		status, message = http.StatusBadRequest, "Esa fecha no vale, así que esto es hoy: comprueba el día antes de guardar."
@@ -318,8 +330,13 @@ func (s *Server) renderMeals(w http.ResponseWriter, r *http.Request, date string
 	if goals != nil {
 		page.Goals, page.GoalsSince = nutrientFields(goals.Nutrients), goals.Date
 	}
-	if form.Get("goals") == "1" {
-		page.Goals = typedFields(form)
+	for i := range page.Goals {
+		f := &page.Goals[i]
+		f.Was = f.Value
+		// A refused form keeps what the person changed, over what is stored now.
+		if typed := strings.TrimSpace(form.Get(f.Name)); form.Get("goals") == "1" && typed != form.Get("was."+f.Name) {
+			f.Value = typed
+		}
 	}
 	week, err := svc.NutritionHistory(ctx, "", day.Date)
 	if err != nil {
@@ -397,6 +414,8 @@ func (s *Server) mealAddForm(ctx context.Context, svc *training.Service, form ur
 
 const refusedMeal = "No se ha guardado: hay una cantidad, un valor, una fecha o una hora que no vale."
 
+const staleMeal = "Esta comida cambió desde que abriste la página. Revisa lo que hay ahora y vuelve a guardar."
+
 // addMealItem logs one item, in a new meal or in one of the day's.
 func (s *Server) addMealItem(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseForm(); err != nil {
@@ -440,31 +459,65 @@ func (s *Server) addMealItem(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// saveNutritionGoals sets the targets as typed: a blank one is removed.
+// saveNutritionGoals changes the targets the person changed on the page: one
+// left blank is removed. Those that changed since are not overwritten.
 func (s *Server) saveNutritionGoals(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseForm(); err != nil {
 		s.fail(w, err)
 		return
 	}
 	form, date := r.PostForm, r.PostForm.Get("date")
-	refuse := func(message string) {
+	refuse := func(status int, message string) {
 		form.Set("goals", "1")
-		s.renderMeals(w, r, date, http.StatusBadRequest, message, form)
+		s.renderMeals(w, r, date, status, message, form)
+	}
+	base := url.Values{}
+	for _, name := range training.NutrientNames {
+		base.Set(name, form.Get("was."+name))
+	}
+	was, ok := formNutrients(base)
+	if !ok {
+		http.Error(w, "Petición inválida.", http.StatusBadRequest)
+		return
 	}
 	values, ok := formNutrients(form)
 	if !ok {
-		refuse(badMealNumber)
+		refuse(http.StatusBadRequest, badMealNumber)
 		return
 	}
-	in := training.GoalsInput{Set: values}
+	in := training.GoalsInput{Was: &was}
 	for _, name := range training.NutrientNames {
-		if values.Of(name) == nil {
+		typed, before := values.Of(name), was.Of(name)
+		switch {
+		case numberText(typed) == numberText(before):
+		case typed == nil:
 			in.Clear = append(in.Clear, name)
+		default:
+			in.Set.Set(name, typed)
 		}
 	}
-	switch _, err := s.service(r.Context()).SetGoals(r.Context(), in); {
+	if len(in.Clear) == 0 && in.Set == (training.Nutrients{}) {
+		s.redirect(w, r, mealsURL(s.base, date))
+		return
+	}
+	svc := s.service(r.Context())
+	switch _, err := svc.SetGoals(r.Context(), in); {
 	case errors.Is(err, training.ErrValidation):
-		refuse("Un objetivo tiene que ser mayor que cero y razonable para un día. Déjalo vacío para no tenerlo.")
+		// Without the check it is refused for its values, or not at all.
+		now, readErr := svc.Goals(r.Context())
+		if readErr != nil {
+			s.fail(w, readErr)
+			return
+		}
+		stored := training.Nutrients{}
+		if now != nil {
+			stored = now.Nutrients
+		}
+		if nutrientsText(stored) != nutrientsText(was) {
+			refuse(http.StatusConflict, "Tus objetivos cambiaron desde que abriste la página. Lo que has escrito sigue aquí sin guardar: revísalo y vuelve a guardar.")
+			return
+		}
+		refuse(http.StatusBadRequest, "Un objetivo tiene que ser mayor que cero y razonable para un día. Déjalo vacío para no tenerlo.")
 	case err != nil:
 		s.fail(w, err)
 	default:
@@ -500,7 +553,7 @@ func (s *Server) mealPage(w http.ResponseWriter, r *http.Request) {
 // renderMeal shows a meal's forms. typed is a refused form: its part of the
 // page keeps what the person wrote.
 func (s *Server) renderMeal(w http.ResponseWriter, r *http.Request, m training.Meal, status int, message string, typed url.Values) {
-	page := MealPage{ID: m.ID, Error: message, Day: m.Date, Date: m.Date, Time: m.Time, Type: m.Type, Note: m.Note, Seen: m.Version(true, nil), Key: rand.Text()}
+	page := MealPage{ID: m.ID, Error: message, Day: m.Date, Date: m.Date, Time: m.Time, Type: m.Type, Note: m.Note, Seen: m.Version(true, nil), Whole: m.WholeVersion(), Key: rand.Text()}
 	if typed.Get("part") == "meal" {
 		page.Date, page.Time, page.Type, page.Note = typed.Get("date"), typed.Get("time"), typed.Get("type"), typed.Get("note")
 	}
@@ -571,8 +624,14 @@ func (s *Server) updateMeal(w http.ResponseWriter, r *http.Request) {
 		} else {
 			// The food is the item's own, never one the form names.
 			form.Del("food_id")
-			if i := slices.IndexFunc(m.Items, func(it training.MealItem) bool { return it.ID == id }); i >= 0 && m.Items[i].FoodID != "" {
-				form.Set("food_id", m.Items[i].FoodID)
+			i := slices.IndexFunc(m.Items, func(it training.MealItem) bool { return it.ID == id })
+			if i < 0 {
+				s.renderMeal(w, r, m, http.StatusConflict, staleMeal, form)
+				return
+			}
+			stored := m.Items[i]
+			if stored.FoodID != "" {
+				form.Set("food_id", stored.FoodID)
 			}
 			item, message := formMealItem(form)
 			if message != "" {
@@ -580,6 +639,11 @@ func (s *Server) updateMeal(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			in.ChangeItems = []training.MealItemChange{{ItemID: id, MealItemInput: item}}
+			// The same portion keeps the values it was logged with.
+			if stored.FoodID != "" && numberText(item.Amount) == numberText(stored.Amount) && item.Unit == stored.Unit {
+				stored.Approximate = item.Approximate
+				in.Resolved = []training.MealItem{stored}
+			}
 		}
 	}
 	switch result, err := s.service(r.Context()).UpdateMeal(r.Context(), in); {
@@ -589,7 +653,7 @@ func (s *Server) updateMeal(w http.ResponseWriter, r *http.Request) {
 		s.renderMeal(w, r, m, http.StatusConflict, "Este formulario ya se guardó con otros datos. Revisa la comida y vuelve a guardar.", form)
 	case errors.Is(err, training.ErrValidation):
 		if in.Seen != in.VersionIn(m) {
-			s.renderMeal(w, r, m, http.StatusConflict, "Esta comida cambió desde que abriste la página. Lo tuyo sigue escrito sin guardar: revísalo y vuelve a guardar.", form)
+			s.renderMeal(w, r, m, http.StatusConflict, staleMeal, form)
 			return
 		}
 		message := refusedMeal
@@ -613,7 +677,9 @@ func (s *Server) deleteMeal(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	switch err := s.service(r.Context()).DeleteMeal(r.Context(), m.ID); {
+	switch err := s.service(r.Context()).DeleteMeal(r.Context(), m.ID, r.PostFormValue("seen")); {
+	case errors.Is(err, training.ErrValidation):
+		s.renderMeal(w, r, m, http.StatusConflict, staleMeal, nil)
 	case errors.Is(err, training.ErrNotFound):
 		http.NotFound(w, r)
 	case err != nil:

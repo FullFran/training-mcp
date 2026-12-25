@@ -171,13 +171,20 @@ WHERE m.user_id=? AND `+where+` ORDER BY m.date, m.time='', m.time, m.id, i.id`,
 	return out, rows.Err()
 }
 
-func (s *userStore) DeleteMeal(ctx context.Context, id int64) error {
+func (s *userStore) DeleteMeal(ctx context.Context, id int64, check func(training.Meal) error) error {
 	defer s.writing(ctx)()
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
+	m, err := s.meal(ctx, tx, id)
+	if err != nil {
+		return err
+	}
+	if err = check(m); err != nil {
+		return err
+	}
 	if _, err = tx.ExecContext(ctx, `DELETE FROM meal_items WHERE user_id=? AND meal_id=?`, s.userID, id); err != nil {
 		return err
 	}

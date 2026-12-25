@@ -1,7 +1,7 @@
 {{define "meal-type"}}<label class="field"><span>Tipo</span><select name="type"><option value="">Sin indicar</option>{{$type := .Type}}{{range .Options}}<option value="{{.Value}}"{{if eq .Value $type}} selected{{end}}>{{.Label}}</option>{{end}}</select></label>{{end}}
 
-{{define "meal-numbers"}}<div class="measure-pair">{{range .}}
-  <label class="field"><span>{{.Label}}</span><input type="text" name="{{.Name}}" inputmode="decimal" maxlength="12" value="{{.Value}}"></label>{{end}}
+{{define "meal-numbers"}}<div class="measure-pair">{{range .}}{{$name := .Name}}
+  <label class="field"><span>{{.Label}}</span><input type="text" name="{{.Name}}" inputmode="decimal" maxlength="12" value="{{.Value}}"></label>{{with .Was}}<input type="hidden" name="was.{{$name}}" value="{{.}}">{{end}}{{end}}
 </div>{{end}}
 
 {{define "meal-units"}}{{$unit := .Unit}}<label class="field"><span>Unidad</span><select name="unit">{{range .Units}}<option{{if eq . $unit}} selected{{end}}>{{.}}</option>{{end}}</select></label>{{end}}
@@ -142,7 +142,8 @@
       <div class="measure-pair">
         <label class="field"><span>Cantidad</span><input type="text" name="amount" inputmode="decimal" maxlength="12" value="{{.Amount}}"></label>
         {{template "meal-units" .}}
-      </div>{{end}}
+      </div>
+      <p class="muted">Si cambias la cantidad, se usan los valores que el alimento tiene hoy.</p>{{end}}
       {{template "meal-approximate" .Approximate}}
       <button type="submit" class="btn wide">Guardar</button>
     </form>
@@ -165,6 +166,7 @@
   </form>
   <form method="post" action="{{$.Base}}/meals/{{.ID}}/delete">{{if $.CSRF}}
     <input type="hidden" name="csrf_token" value="{{$.CSRF}}">{{end}}
+    <input type="hidden" name="seen" value="{{.Whole}}">
     <button type="submit" class="ghost wide danger">Borrar la comida entera</button>
   </form>
 </main>

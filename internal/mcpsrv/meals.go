@@ -2,6 +2,7 @@ package mcpsrv
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strconv"
 	"strings"
@@ -80,6 +81,7 @@ func (in *LogMealInput) resolve(ctx context.Context, svc *training.Service) (err
 type MealOut struct {
 	Meal     *training.Meal `json:"meal,omitempty"`
 	Replayed bool           `json:"replayed,omitempty" jsonschema:"True when this idempotency_key had already done it: nothing new was written."`
+	Deleted  bool           `json:"deleted,omitempty" jsonschema:"True when this retry's meal has been deleted since: it is not logged now. Tell the person."`
 	// Day is the meal's day after the write.
 	Day *training.NutritionDay `json:"day,omitempty" jsonschema:"The totals of the meal's day after this, only once accepted."`
 }
@@ -151,10 +153,11 @@ func (in *UpdateMealInput) resolve(ctx context.Context, svc *training.Service) e
 
 type DeleteMealInput struct {
 	MealID int64 `json:"meal_id" jsonschema:"The meal, from get_daily_nutrition."`
-	// OnDate and Was are set by resolve, never by the caller, so the person sees
-	// what would go: they are not in the schema.
+	// OnDate, Was and Seen are set by resolve, never by the caller, so the person
+	// sees what would go and nothing else does: they are not in the schema.
 	OnDate string   `json:"on_date,omitempty"`
 	Was    []string `json:"was,omitempty"`
+	Seen   string   `json:"seen,omitempty"`
 }
 
 func (in *DeleteMealInput) resolve(ctx context.Context, svc *training.Service) error {
@@ -162,7 +165,7 @@ func (in *DeleteMealInput) resolve(ctx context.Context, svc *training.Service) e
 	if err != nil {
 		return err
 	}
-	in.OnDate, in.Was = m.Date, nil
+	in.OnDate, in.Was, in.Seen = m.Date, nil, m.WholeVersion()
 	for _, it := range m.Items {
 		in.Was = append(in.Was, it.Name)
 	}
@@ -242,11 +245,20 @@ func mealOut(ctx context.Context, svc *training.Service, r training.MealResult, 
 	if err != nil {
 		return MealOut{}, err
 	}
+	deleted := false
+	if r.Replayed {
+		// The first answer may be old: say so when its meal is gone.
+		if _, err = svc.Meal(ctx, r.Meal.ID); errors.Is(err, training.ErrNotFound) {
+			deleted = true
+		} else if err != nil {
+			return MealOut{}, err
+		}
+	}
 	day, err := svc.DailyNutrition(ctx, r.Meal.Date)
 	if err != nil {
 		return MealOut{}, err
 	}
-	return MealOut{Meal: &r.Meal, Replayed: r.Replayed, Day: &day.NutritionDay}, nil
+	return MealOut{Meal: &r.Meal, Replayed: r.Replayed, Deleted: deleted, Day: &day.NutritionDay}, nil
 }
 
 func addMealTools(s *mcp.Server, w *writes, service training.ServiceFor) {
@@ -312,10 +324,10 @@ func addMealTools(s *mcp.Server, w *writes, service training.ServiceFor) {
 	})
 
 	deleteSchema := mustInputSchema[DeleteMealInput]()
-	hide(deleteSchema, "on_date", "was")
+	hide(deleteSchema, "on_date", "was", "seen")
 	setPositiveID(deleteSchema.Properties["meal_id"])
 	addWrite(w, &mcp.Tool{Name: "delete_meal", Description: "Delete a whole meal logged by mistake, with its items. To take out one item use update_meal.", InputSchema: deleteSchema}, mealDeleteAction, func(ctx context.Context, svc *training.Service, in DeleteMealInput) (DeleteMealOut, error) {
-		if err := svc.DeleteMeal(ctx, in.MealID); err != nil {
+		if err := svc.DeleteMeal(ctx, in.MealID, in.Seen); err != nil {
 			return DeleteMealOut{}, err
 		}
 		return DeleteMealOut{MealID: in.MealID}, nil

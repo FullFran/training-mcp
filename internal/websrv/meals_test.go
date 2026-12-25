@@ -186,6 +186,10 @@ func TestRefusedMealFormsKeepWhatWasTyped(t *testing.T) {
 	refused("/meals", http.StatusBadRequest, url.Values{"key": {"a"}, "date": {"2099-01-01"}, "name": {"guiso"}}, "Esa fecha no vale, así que esto es hoy", `value="guiso"`)
 	refused("/meals", http.StatusBadRequest, url.Values{"key": {"a"}, "date": {svc.Today()}, "name": {""}}, "Escribe qué comiste")
 	refused("/meals/goals", http.StatusBadRequest, url.Values{"date": {svc.Today()}, "kcal": {"0"}, "fat_g": {"70"}}, "mayor que cero", `value="70"`)
+	refused("/meals/goals", http.StatusBadRequest, url.Values{"date": {svc.Today()}, "kcal": {"2.000"}}, "puntos de millares", `value="2.000"`)
+	if w := get(t, h, base+"/meals?fecha=0000-01-01"); w.Code != http.StatusBadRequest {
+		t.Fatalf("year 0 = %d", w.Code)
+	}
 	if dayOf(t, svc, "").Logged {
 		t.Fatal("a refused form was stored")
 	}
@@ -219,6 +223,80 @@ func TestStaleMealFormOverwritesNothing(t *testing.T) {
 		t.Fatalf("removing the last item = %d", w.Code)
 	}
 	wants(t, w.Body.String(), "bórrala entera")
+}
+
+// A page opened before another change neither deletes nor clears what it did
+// not show.
+func TestStaleDeleteAndTargetsLoseNothing(t *testing.T) {
+	ctx := context.Background()
+	h, svc := newServer(t)
+	page := follow(t, h, "/meals", url.Values{"key": {"a"}, "date": {svc.Today()}, "name": {"pan"}})
+	m := dayOf(t, svc, "").Meals[0]
+	path := "/meals/" + itoa(m.ID)
+	edit := get(t, h, base+path).Body.String()
+	_, last, _ := strings.Cut(edit, path+"/delete")
+	seen := url.Values{"seen": {attr(last[strings.Index(last, `name="seen"`):], "value")}}
+	removed := formWith(t, edit, `name="part" value="item"`)
+	if _, err := svc.UpdateMeal(ctx, training.MealUpdate{Key: "b", ID: m.ID, AddItems: []training.MealItemInput{{Name: "queso"}}, RemoveItems: []int64{m.Items[0].ID}}); err != nil {
+		t.Fatal(err)
+	}
+	for action, form := range map[string]url.Values{"/delete": seen, "/update": removed} {
+		if w := post(t, h, base+path+action, form, false); w.Code != http.StatusConflict || !strings.Contains(w.Body.String(), "cambió desde") {
+			t.Fatalf("stale %s = %d", action, w.Code)
+		}
+	}
+	if !dayOf(t, svc, "").Logged {
+		t.Fatal("the meal is gone")
+	}
+
+	kcal := 2000.0
+	if _, err := svc.SetGoals(ctx, training.GoalsInput{Set: training.Nutrients{Kcal: &kcal}}); err != nil {
+		t.Fatal(err)
+	}
+	// Only what the person changed on the old page is written.
+	follow(t, h, "/meals/goals", sent(formWith(t, page, "Objetivos al día"), "protein_g", "120"))
+	if g, _ := svc.Goals(ctx); g.Kcal == nil || *g.Kcal != 2000 || *g.Protein != 120 {
+		t.Fatalf("goals = %+v", g)
+	}
+	w := post(t, h, base+"/meals/goals", sent(formWith(t, page, "Objetivos al día"), "kcal", "1800"), false)
+	if g, _ := svc.Goals(ctx); w.Code != http.StatusConflict || *g.Kcal != 2000 {
+		t.Fatalf("stale target = %d, %+v", w.Code, g)
+	}
+	// The answered page keeps the change and what it did not know.
+	follow(t, h, "/meals/goals", formWith(t, w.Body.String(), "Objetivos al día"))
+	if g, _ := svc.Goals(ctx); *g.Kcal != 1800 || *g.Protein != 120 {
+		t.Fatalf("goals = %+v", g)
+	}
+}
+
+// Marking an old item as approximate does not bring in today's values.
+func TestTheSamePortionKeepsItsValues(t *testing.T) {
+	ctx := context.Background()
+	h, svc := newServer(t)
+	kcal := 250.0
+	in := training.FoodInput{Name: "pan mío", Basis: "g", Values: training.Nutrients{Kcal: &kcal}, Source: "etiqueta"}
+	food, err := svc.SaveFood(ctx, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	follow(t, h, "/meals", url.Values{"key": {"a"}, "date": {svc.Today()}, "food_id": {food.ID}, "amount": {"100"}, "unit": {"g"}})
+	now := 400.0
+	in.ID, in.Values.Kcal = food.ID, &now
+	if _, err = svc.SaveFood(ctx, in); err != nil {
+		t.Fatal(err)
+	}
+	path := "/meals/" + itoa(dayOf(t, svc, "").Meals[0].ID)
+	save := func(pairs ...string) training.MealItem {
+		t.Helper()
+		follow(t, h, path+"/update", sent(formWith(t, get(t, h, base+path).Body.String(), `name="part" value="item"`), pairs...))
+		return dayOf(t, svc, "").Meals[0].Items[0]
+	}
+	if it := save("approximate", "1"); *it.Values.Kcal != 250 || !it.Approximate {
+		t.Fatalf("item = %+v", it)
+	}
+	if it := save("amount", "200"); *it.Values.Kcal != 800 {
+		t.Fatalf("item = %+v", it)
+	}
 }
 
 func TestTargetsShowOnlyWhenSet(t *testing.T) {

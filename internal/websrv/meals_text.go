@@ -43,6 +43,9 @@ func nutrientsText(n training.Nutrients) string {
 // portionText is an item's amount: "150 g", "unos 150 g" or "cantidad sin indicar".
 func portionText(it training.MealItem) string {
 	if it.Amount == nil {
+		if it.Approximate {
+			return "cantidad sin indicar, aprox."
+		}
 		return "cantidad sin indicar"
 	}
 	text := formatNumber(*it.Amount) + " " + it.Unit
@@ -57,8 +60,11 @@ func portionText(it training.MealItem) string {
 
 func mealItemText(it training.MealItem) string {
 	source := ""
+	if it.FoodID == "" && it.CarbsIncludeFiber && it.Values.Carbs != nil {
+		source = "; los hidratos incluyen la fibra"
+	}
 	if it.Source != "" {
-		source = "; " + it.Source
+		source += "; " + it.Source
 	}
 	return fmt.Sprintf("%s, %s (%s%s)", it.Name, portionText(it), cmp.Or(nutrientsText(it.Values), "sin valores"), source)
 }

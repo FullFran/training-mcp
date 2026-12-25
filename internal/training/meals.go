@@ -213,6 +213,16 @@ func (m Meal) Version(header bool, items []int64) string {
 	return hex.EncodeToString(sum[:mealVersionLen])
 }
 
+// WholeVersion identifies everything in a meal, so a meal that gained, lost or
+// changed an item has another one.
+func (m Meal) WholeVersion() string {
+	ids := make([]int64, len(m.Items))
+	for i, it := range m.Items {
+		ids[i] = it.ID
+	}
+	return m.Version(true, ids)
+}
+
 // MealItemInput is an item as given. With FoodID the catalogue gives the name
 // and values. Without it Name is required, and Values are those of the whole
 // amount eaten, with their Source.
@@ -492,7 +502,8 @@ type MealStore interface {
 	// Meals are the meals of a date range, by date, then time (those without
 	// one last), then id.
 	Meals(ctx context.Context, from, to string) ([]Meal, error)
-	DeleteMeal(context.Context, int64) error
+	// DeleteMeal calls check with the meal in the same transaction.
+	DeleteMeal(ctx context.Context, id int64, check func(Meal) error) error
 	// NutritionGoals are every dated set of targets, oldest first.
 	NutritionGoals(context.Context) ([]NutritionGoals, error)
 	// PatchNutritionGoals starts a set on a date from the one in force then,
@@ -682,8 +693,10 @@ func (s *Service) Meal(ctx context.Context, id int64) (Meal, error) {
 	return m.Shown(), err
 }
 
-// DeleteMeal removes a meal with its items.
-func (s *Service) DeleteMeal(ctx context.Context, id int64) error {
+// DeleteMeal removes a meal with its items. seen is the WholeVersion of the
+// meal the person saw: a meal that changed since is not deleted. Empty skips
+// the check.
+func (s *Service) DeleteMeal(ctx context.Context, id int64, seen string) error {
 	ms, err := s.meals()
 	if err != nil {
 		return err
@@ -691,7 +704,12 @@ func (s *Service) DeleteMeal(ctx context.Context, id int64) error {
 	if id <= 0 {
 		return fmt.Errorf("%w: meal_id must be positive", ErrValidation)
 	}
-	return ms.DeleteMeal(ctx, id)
+	return ms.DeleteMeal(ctx, id, func(m Meal) error {
+		if seen != "" && seen != m.WholeVersion() {
+			return fmt.Errorf("%w: the meal changed after this was proposed; read it again and ask before deleting it", ErrValidation)
+		}
+		return nil
+	})
 }
 
 // NutritionGoals are the daily targets the person set, in force from Date

@@ -206,3 +206,35 @@ func TestRetriedMealUpdateIsTheSame(t *testing.T) {
 		t.Fatalf("first = %+v\nagain = %+v", first, again)
 	}
 }
+
+// A deletion approved late never takes what the person did not see.
+func TestStaleMealDeletionIsRefused(t *testing.T) {
+	ctx := context.Background()
+	w := newIsolationWorld(t)
+	setMode(t, w, training.ApprovalAcceptExceptDelete)
+	args := map[string]any{"meal_id": w.ids.meal}
+	old := proposalOf(t, structured(t, call(t, w.owner, "delete_meal", args)))
+	call(t, w.owner, "update_meal", map[string]any{"idempotency_key": "more", "meal_id": w.ids.meal, "add_items": []map[string]any{{"name": "queso"}}})
+	if p, _ := acceptAs(t, w, 1, old); p.Status == training.ProposalAccepted {
+		t.Fatal("the stale deletion was applied")
+	}
+	if m, err := w.ownerService.Meal(ctx, w.ids.meal); err != nil || len(m.Items) != 2 {
+		t.Fatalf("meal = %+v, %v", m, err)
+	}
+	if p, err := acceptAs(t, w, 1, proposalOf(t, structured(t, call(t, w.owner, "delete_meal", args)))); err != nil || p.Status != training.ProposalAccepted {
+		t.Fatalf("deleting it as it is now: %+v, %v", p, err)
+	}
+}
+
+func TestRetryAfterDeletingSaysSo(t *testing.T) {
+	w := newIsolationWorld(t)
+	setMode(t, w, training.ApprovalAcceptAll)
+	args := map[string]any{"idempotency_key": "r", "items": []map[string]any{{"name": "queso"}}}
+	var out, again LogMealOut
+	decode(t, call(t, w.owner, "log_meal", args), &out)
+	call(t, w.owner, "delete_meal", map[string]any{"meal_id": out.Meal.ID})
+	decode(t, call(t, w.owner, "log_meal", args), &again)
+	if out.Deleted || !again.Replayed || !again.Deleted || again.Day.Count != out.Day.Count-1 {
+		t.Fatalf("out = %+v\nagain = %+v", out, again)
+	}
+}

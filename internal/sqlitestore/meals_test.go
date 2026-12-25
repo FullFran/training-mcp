@@ -99,10 +99,10 @@ func TestMealLogsOnceAndAddsUp(t *testing.T) {
 	if _, err = other.Meal(ctx, got.ID); !errors.Is(err, training.ErrNotFound) {
 		t.Fatalf("another person's meal: %v", err)
 	}
-	if err = other.DeleteMeal(ctx, got.ID); !errors.Is(err, training.ErrNotFound) {
+	if err = other.DeleteMeal(ctx, got.ID, ""); !errors.Is(err, training.ErrNotFound) {
 		t.Fatalf("deleting another person's meal: %v", err)
 	}
-	if err = svc.DeleteMeal(ctx, got.ID); err != nil {
+	if err = svc.DeleteMeal(ctx, got.ID, ""); err != nil {
 		t.Fatal(err)
 	}
 	if day, err := svc.DailyNutrition(ctx, ""); err != nil || day.Logged || day.Totals.Kcal != nil {

@@ -619,7 +619,8 @@ meal; sending an item again in `update_meal` takes the food's values now.
 **What is approved is what is stored.** The server puts the resolved items and
 the day in the proposal, so the person sees the values, and midnight or a
 change to the food does not alter them. A change to a meal or to the targets is
-refused if what it touches changed after it was proposed.
+refused if what it touches changed after it was proposed; deleting a meal
+touches all of it.
 
 **Unknown is not zero.** A missing value is `null`. `incomplete` names the
 nutrients some item does not give, whose totals are then a minimum;
@@ -642,7 +643,8 @@ is negative when the target was passed. No tool proposes a target or judges a
 day.
 
 **Retries.** `log_meal` and `update_meal` take an `idempotency_key`: repeating
-a call with it stores nothing new (`replayed`).
+a call with it stores nothing new (`replayed`), and `deleted` says the meal has
+been deleted since.
 
 ## Evidence library
 
