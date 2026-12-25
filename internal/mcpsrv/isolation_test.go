@@ -31,6 +31,8 @@ type toolIDs struct {
 	fingerprint       string
 	// goal, block and microcycle are periodization's: a planned block.
 	goal, block, microcycle int64
+	// meal has one item, mealItem.
+	meal, mealItem int64
 	// assessment is a body assessment.
 	assessment int64
 }
@@ -181,6 +183,19 @@ var isolationCases = map[string]isolationCase{
 	"set_exercise_alias": {count: `exercise_aliases WHERE user_id=2 AND match_key='banca'`, args: func(toolIDs) map[string]any {
 		return map[string]any{"alias": "banca", "target": "Bench Press - Powerlifting"}
 	}},
+	"log_meal": {count: `meal_items WHERE user_id=2 AND name='ajeno' AND food_id=''`, args: func(toolIDs) map[string]any {
+		return map[string]any{"idempotency_key": "ajena", "items": []map[string]any{{"name": "ajeno"}}}
+	}},
+	"update_meal": {byID: true, args: func(id toolIDs) map[string]any {
+		return map[string]any{"idempotency_key": "ajena", "meal_id": id.meal, "note": "robada", "add_items": []map[string]any{{"name": "ajeno"}}, "remove_items": []int64{id.mealItem}}
+	}},
+	"delete_meal":           {byID: true, args: func(id toolIDs) map[string]any { return map[string]any{"meal_id": id.meal} }},
+	"get_daily_nutrition":   {args: noArgs},
+	"get_nutrition_history": {args: noArgs},
+	"get_nutrition_goals":   {args: noArgs},
+	"set_nutrition_goals": {count: `nutrition_goals WHERE user_id=2 AND kcal=2100 AND protein_g IS NULL`, args: func(toolIDs) map[string]any {
+		return map[string]any{"kcal": 2100}
+	}},
 	"search_food": {args: func(toolIDs) map[string]any { return map[string]any{"query": "pan de casa"} }},
 	"get_food":    {byID: true, args: func(id toolIDs) map[string]any { return map[string]any{"food_id": id.food} }},
 	"save_food": {byID: true, args: func(id toolIDs) map[string]any {
@@ -325,6 +340,13 @@ func newIsolationWorld(t *testing.T) isolationWorld {
 	if _, err = owner.SetFoodAlias(ctx, "mi pan", bread.ID, nil); err != nil {
 		t.Fatal(err)
 	}
+	lunch, err := owner.LogMeal(ctx, training.MealInput{Key: "comida", Note: "nota de la comida", Items: []training.MealItemInput{{FoodID: bread.ID, Amount: &kcal, Unit: "g"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = owner.SetGoals(ctx, training.GoalsInput{Set: training.Nutrients{Protein: &kcal}}); err != nil {
+		t.Fatal(err)
+	}
 	// User 2 accepts every proposal, so each write tool reaches its data path. The
 	// pending path is isolated by TestPendingProposalsAreIsolatedBetweenUsers.
 	if err = services.ForUser(2).SetAcceptAll(ctx, true); err != nil {
@@ -341,7 +363,8 @@ func newIsolationWorld(t *testing.T) isolationWorld {
 		second:       mustConnect(t, New(only(services.ForUser(2))).Handler()),
 		ids: toolIDs{session: session.ID, set: set.ID, plan: plan.ID, memory: memory.Memory.ID,
 			sibling: sibling.Memory.ID, relation: sibling.Candidates[0].RelationID, fingerprint: merge.Fingerprint,
-			goal: period.goal, block: period.block, microcycle: period.microcycle, assessment: measured.Assessment.ID, food: bread.ID},
+			goal: period.goal, block: period.block, microcycle: period.microcycle, assessment: measured.Assessment.ID, food: bread.ID,
+			meal: lunch.Meal.ID, mealItem: lunch.Meal.Items[0].ID},
 	}
 }
 
@@ -349,7 +372,7 @@ func dumpTables(t *testing.T, db *sql.DB, where map[string]string) string {
 	t.Helper()
 	tables := []string{"users", "sessions", "sets", "plans", "plan_items", "session_items", "session_feedback",
 		"exercise_notes", "exercise_groups", "volume_landmarks", "idempotency_keys", "coach_memory", "coach_memory_revisions", "coach_memory_relations",
-		"exercise_library_entries", "exercise_aliases", "foods", "food_aliases", "bodyweight", "body_assessments", "body_readings", "body_estimates",
+		"exercise_library_entries", "exercise_aliases", "foods", "food_aliases", "meals", "meal_items", "nutrition_goals", "bodyweight", "body_assessments", "body_readings", "body_estimates",
 		"goals", "blocks", "block_microcycles", "block_rotations"}
 	var out strings.Builder
 	for _, table := range tables {
@@ -397,6 +420,9 @@ var ownersRows = map[string]string{
 	"exercise_aliases":         `WHERE user_id=1`,
 	"foods":                    `WHERE user_id=1`,
 	"food_aliases":             `WHERE user_id=1`,
+	"meals":                    `WHERE user_id=1`,
+	"meal_items":               `WHERE user_id=1`,
+	"nutrition_goals":          `WHERE user_id=1`,
 	"bodyweight":               `WHERE user_id=1`,
 	"body_assessments":         `WHERE user_id=1`,
 	"body_readings":            `WHERE user_id=1`,
@@ -417,7 +443,7 @@ func answer(t *testing.T, result *mcp.CallToolResult) string {
 }
 
 func TestEveryToolIsIsolatedBetweenUsers(t *testing.T) {
-	missing := toolIDs{session: missingToolID, set: missingToolID, plan: missingToolID, memory: missingToolID, sibling: missingToolID + 1, relation: missingToolID, fingerprint: "absent", goal: missingToolID, block: missingToolID, microcycle: missingToolID, assessment: missingToolID, food: "own:999999"}
+	missing := toolIDs{session: missingToolID, set: missingToolID, plan: missingToolID, memory: missingToolID, sibling: missingToolID + 1, relation: missingToolID, fingerprint: "absent", goal: missingToolID, block: missingToolID, microcycle: missingToolID, assessment: missingToolID, food: "own:999999", meal: missingToolID, mealItem: missingToolID}
 	for name, tc := range isolationCases {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

@@ -46,6 +46,12 @@ func TestProposalSummaryPerTool(t *testing.T) {
 		{"save_food", `{"name":"Pan de casa","basis":"g","per_amount":30,"kcal":75.5,"fat_g":0,"source":"etiqueta","carbs_include_fiber":true,"portions":[{"name":"rebanada","amount":35.5}]}`, "Guardar alimento: Pan de casa, por 30 g: 75.5 kcal, 0 g grasa (etiqueta); los hidratos incluyen la fibra; 1 rebanada = 35.5 g"},
 		{"save_food", `{"name":"Huevo","basis":"g","kcal":150,"source":"etiqueta","corrects":"usda:171287"}`, "Corregir alimento: Huevo, por 100 g: 150 kcal (etiqueta); sustituye para ti a huevo crudo"},
 		{"set_food_alias", `{"alias":"mi pan","food_id":"own:3"}`, "Llamar «mi pan» al alimento own:3"},
+		{"log_meal", `{"idempotency_key":"k","date":"2026-11-22","time":"14:30","type":"lunch","note":"en casa","items":[{"food_id":"usda:1","amount":150,"unit":"g"},{"name":"vino"}],"resolved":[{"name":"arroz","food_id":"usda:1","amount":150,"unit":"g","quantity":150,"basis":"g","approximate":true,"values":{"kcal":195,"protein_g":4.04},"source":"USDA"},{"name":"vino","amount":null,"values":{}}]}`,
+			"Comida del 2026-11-22 14:30: arroz, 150 g aprox. (195 kcal, 4.04 g proteína; USDA); vino, cantidad sin indicar (sin valores); nota: en casa"},
+		{"update_meal", `{"idempotency_key":"k","meal_id":3,"type":"dinner","note":"","change_items":[{"item_id":5,"food_id":"usda:1","amount":2,"unit":"large"}],"add_items":[{"name":"pan"}],"remove_items":[6],"resolved":[{"name":"huevo","amount":2,"unit":"large","quantity":100,"basis":"g","values":{"kcal":155}},{"name":"pan","values":{}}],"on_date":"2026-11-22","was":{"5":"arroz","6":"vino"}}`,
+			"Corregir la comida del 2026-11-22: cambiar arroz por huevo, 2 large (100 g) (155 kcal); añadir pan, cantidad sin indicar (sin valores); quitar vino; tipo: cena; quitar nota"},
+		{"delete_meal", `{"meal_id":3,"on_date":"2026-11-22","was":["arroz","vino"]}`, "Borrar la comida del 2026-11-22: arroz, vino"},
+		{"set_nutrition_goals", `{"kcal":2300,"clear":["fiber_g"],"was":{}}`, "Objetivos al día desde hoy: 2300 kcal; quitar el objetivo de fibra"},
 		{"memory_confirm", `{"memory_id":4}`, "Confirmar que el recuerdo 4 sigue vigente"},
 		{"memory_consolidate", `{"memory_ids":[1,2],"title":"Hombro","body":"Duele en press","fingerprint":"f"}`, "Fusionar los recuerdos 1, 2 en «Hombro»: Duele en press"},
 	}

@@ -48,8 +48,11 @@ Everything below is optional; logging sets works the same without it.
   with a fractional volume view beside the per-group one. See
   [Exercise library](docs/tools.md#exercise-library).
 - **Food catalogue:** energy and macros of generic foods from USDA, searchable
-  in Spanish, and your own foods from their labels. It does not log meals yet.
-  See [Food catalogue](docs/tools.md#food-catalogue).
+  in Spanish, and your own foods from their labels. See
+  [Food catalogue](docs/tools.md#food-catalogue).
+- **Meal journal:** what you ate, with the values each food had that day, daily
+  totals that say what is unknown, and targets only if you set them. See
+  [Meal journal](docs/tools.md#meal-journal).
 - **Bodyweight and session notes:** one bodyweight entry a day and free notes
   on a session, with no target or verdict. See
   [Session context](docs/tools.md#session-context).

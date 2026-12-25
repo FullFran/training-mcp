@@ -154,7 +154,7 @@ func TestMealTimesOnClockChanges(t *testing.T) {
 	}
 	// Both change days are one day each in a range.
 	h, err := svc.NutritionHistory(ctx, "2026-10-24", "2026-10-26")
-	if err != nil || len(h.Days) != 1 || h.Days[0].Meals != 4 || !reflect.DeepEqual(h.Missing, []string{"2026-10-24", "2026-10-26"}) {
+	if err != nil || len(h.Days) != 1 || h.Days[0].Count != 4 || !reflect.DeepEqual(h.Missing, []string{"2026-10-24", "2026-10-26"}) {
 		t.Fatalf("history = %+v, %v", h, err)
 	}
 }

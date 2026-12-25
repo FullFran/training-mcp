@@ -802,7 +802,7 @@ type NutritionDay struct {
 	Date string `json:"date"`
 	// Logged is false when the day has no meals: its intake is unknown.
 	Logged bool `json:"logged"`
-	Meals  int  `json:"meal_count"`
+	Count  int  `json:"meal_count"`
 	Intake
 	// Targets are those in force that day. Remaining is target minus total,
 	// negative above it, only for the nutrients every item gives.
@@ -821,7 +821,7 @@ func nutritionDay(date string, meals []Meal, goals []NutritionGoals) NutritionDa
 	for _, m := range meals {
 		items = append(items, m.Items...)
 	}
-	out := NutritionDay{Date: date, Logged: len(meals) > 0, Meals: len(meals), Intake: intakeOf(items), Targets: goalsOn(goals, date)}
+	out := NutritionDay{Date: date, Logged: len(meals) > 0, Count: len(meals), Intake: intakeOf(items), Targets: goalsOn(goals, date)}
 	if out.Targets == nil || !out.Logged {
 		return out
 	}
