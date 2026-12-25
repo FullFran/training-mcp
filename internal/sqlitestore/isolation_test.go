@@ -23,7 +23,7 @@ var userTables = []string{
 	"exercise_notes", "exercise_groups", "volume_landmarks", "idempotency_keys",
 	"proposals", "answer_rules", "decision_records", "agent_permissions", "coach_memory", "coach_memory_revisions", "coach_memory_relations",
 	"imports", "imported_sets", "import_exercise_map",
-	"exercise_library_entries", "exercise_aliases", "bodyweight", "body_assessments", "body_readings", "body_estimates",
+	"exercise_library_entries", "exercise_aliases", "foods", "food_aliases", "bodyweight", "body_assessments", "body_readings", "body_estimates",
 	"goals", "blocks", "block_microcycles", "block_rotations",
 }
 
@@ -50,6 +50,8 @@ var ownedRows = map[string]string{
 	"imported_sets":          `SELECT * FROM imported_sets WHERE user_id=? ORDER BY rowid`,
 	"import_exercise_map":    `SELECT * FROM import_exercise_map WHERE user_id=? ORDER BY rowid`,
 
+	"foods":                    `SELECT * FROM foods WHERE user_id=? ORDER BY rowid`,
+	"food_aliases":             `SELECT * FROM food_aliases WHERE user_id=? ORDER BY rowid`,
 	"exercise_library_entries": `SELECT * FROM exercise_library_entries WHERE user_id=? ORDER BY rowid`,
 	"exercise_aliases":         `SELECT * FROM exercise_aliases WHERE user_id=? ORDER BY rowid`,
 	"bodyweight":               `SELECT * FROM bodyweight WHERE user_id=? ORDER BY rowid`,

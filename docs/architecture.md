@@ -74,7 +74,7 @@ secret web mount was retired; backups snapshot the data volume instead.
 
 | Package | Role | Depends on |
 |---|---|---|
-| `internal/training` | Domain model, rules, SI arithmetic, ports, the exercise library | stdlib and `evidence` (the `Index` port's types) |
+| `internal/training` | Domain model, rules, SI arithmetic, ports, the exercise library, the food catalogue | stdlib and `evidence` (the `Index` port's types) |
 | `internal/sqlitestore` | Driven adapter: SQL, migrations, snapshots | `training` (implements `Store`), `evidence` (indexes its corpus), `engine` |
 | `internal/importer` | Reads Hevy and Strong exports and plans an import, deterministically | `training` |
 | `internal/mcpsrv` | Driving adapter: MCP tool surface | `training`, `skills`, `evidence`, `engine` |
@@ -85,10 +85,12 @@ secret web mount was retired; backups snapshot the data volume instead.
 | `internal/skills` | Embedded training-theory skills, parsed and validated; served by `mcpsrv` | nothing but stdlib |
 | `internal/evidence` | Evidence library: embedded corpus, its validation and search rules, the `Index` port | nothing but stdlib |
 | `internal/training/exerciselibdata` | Embedded exercise library data (not a Go package): the public free-exercise-db layer and the curated layer, read by `training` | none |
+| `internal/training/foodcatalogdata` | Embedded food catalogue data (not a Go package): USDA SR Legacy and its Spanish names, read by `training` | none |
 | `internal/engine` | In-app coach: one engine process per person, its auth tokens, conversations and connectors | `training` |
 | `internal/engine/connector` | A person's own remote MCP servers for the coach: records, OAuth client, guarded HTTP client, loopback proxy | `engine`, `training` |
 | `internal/sqlitestore/sqlitestoretest` | Test helper: a fully migrated database file per test | `sqlitestore` |
 | `cmd/exerciselib-import` | Writes the public layer of the exercise library from a free-exercise-db download | `training` |
+| `cmd/foodcatalog-import` | Writes the public layer of the food catalogue from a USDA SR Legacy download | `training` |
 | `engine/` | The coach's engine process, TypeScript on Node (see [coach.md](coach.md)) | the Pi SDK, over stdin and stdout |
 
 The dependency arrow only ever points **inwards**. `training` imports no

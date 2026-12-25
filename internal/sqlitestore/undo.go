@@ -45,6 +45,8 @@ type undoTable struct {
 	temp map[string]string
 	// refs are the columns elsewhere that point at this table's id.
 	refs []undoRef
+	// refPrefix comes before the id in refs that hold it as text ("own:3").
+	refPrefix string
 }
 
 type undoRef struct{ table, col string }
@@ -75,6 +77,8 @@ var undoTables = []undoTable{
 	{name: "coach_memory_relations", key: []string{"id"}, owned: `user_id=?`},
 	{name: "exercise_library_entries", key: []string{"user_id", "match_key"}, owned: `user_id=?`},
 	{name: "exercise_aliases", key: []string{"user_id", "match_key"}, owned: `user_id=?`},
+	{name: "foods", key: []string{"id"}, owned: `user_id=?`, temp: map[string]string{"match_key": textTemp, "corrects": textTemp}, refs: []undoRef{{"food_aliases", "food_id"}}, refPrefix: "own:"},
+	{name: "food_aliases", key: []string{"user_id", "match_key"}, owned: `user_id=?`},
 	{name: "bodyweight", key: []string{"user_id", "date"}, owned: `user_id=?`},
 	{name: "body_assessments", key: []string{"id"}, owned: `user_id=?`, refs: []undoRef{{"body_readings", "assessment_id"}, {"body_estimates", "assessment_id"}}},
 	{name: "body_readings", key: []string{"id"}, owned: `user_id=?`},
@@ -557,6 +561,9 @@ func (s *userStore) restore(ctx context.Context, tx *sql.Tx, changes []undoChang
 			continue
 		}
 		id := c.Key["id"].v
+		if t.refPrefix != "" {
+			id = fmt.Sprint(t.refPrefix, id)
+		}
 		for _, ref := range t.refs {
 			rt, _, _ := undoTableNamed(ref.table)
 			rows, err := tx.QueryContext(ctx, `SELECT `+strings.Join(rt.key, ",")+`,`+ref.col+` FROM `+rt.name+` WHERE `+ref.col+`=? AND (`+rt.owned+`)`, id, s.userID)

@@ -185,6 +185,7 @@ and OQ-0005-7).
 | `memory.save` / `memory.forget` | `memory_save` / `memory_forget` |
 | `memory.judge` / `memory.confirm` / `memory.consolidate` | `memory_judge` / `memory_confirm` / `memory_consolidate` |
 | `exercise.library.save` / `exercise.alias.set` | `save_exercise_entry` / `set_exercise_alias` |
+| `food.save` / `food.alias.set` | `save_food` / `set_food_alias` |
 | `bodyweight.log` / `bodyweight.delete` | `log_bodyweight` / `delete_bodyweight` |
 | `body.log` | `log_body_measurements` |
 | `body.correct` / `body.reading.remove` | `correct_body_measurements` (`body.reading.remove` when it removes a site or clears a context field) |
@@ -540,6 +541,56 @@ deletes it. Saving writes only the fields changed on the page; if one of them wa
 also changed elsewhere since it was opened, nothing is saved until it is
 reviewed. A field takes repeated readings separated by `/`.
 
+## Food catalogue
+
+What a food has, from a source that can be named (#119). It does not record
+meals: that is #120.
+
+| Tool | What it does |
+|---|---|
+| `search_food` | Find foods by name, in Spanish or English: up to 20 candidates (default 8) with their values per 100 g or ml, source and how they matched. |
+| `get_food` | Read one food: values per 100, what is missing, portions, source and license. With `amount` and `unit`, also the values for that amount. |
+| `save_food` | Save a food to the person's own catalogue from its label or another source, or replace one of theirs with `food_id`. |
+| `set_food_alias` | Make what the person calls a food mean one entry. |
+
+**Two layers.** `own:<id>` is a food the person saved (`foods`, migration 036);
+nobody else sees it. `usda:<id>` is USDA SR Legacy, about 6,900 generic foods
+embedded in the binary, so no search uses the network. Its few brands are
+from the US, none from Spain, and
+common foods in Spain that USDA lacks (hake, serrano ham) are not found until
+saved from their label.
+
+**Matching.** `match` is `alias` (the person's), `exact` (a food's whole name or
+synonym, accents and case aside), `all_words` or `partial`. Only the first two
+set `resolved_id`; the rest are candidates to choose from. A name
+two public foods share is not resolved either. Raw and cooked are different
+foods: "arroz cocido" resolves, "arroz" does not. Sharing only the
+state ("cocido") is no match.
+
+**Spanish names** are a mapping beside the USDA data
+(`internal/training/foodcatalogdata/names-es.json`), for some 220 common foods.
+They change no value, and `source_name` keeps USDA's own.
+
+**Units.** Values are per 100 of `basis`, `g` or `ml`. An amount is in that unit
+or in one of the food's portions; grams and millilitres are never converted
+into each other. USDA portions keep their English names. Values are shown to 2
+decimals and worked out from the unrounded ones.
+
+**Missing is not zero.** A value the source does not give is `null` and listed
+in `missing`. `carbs_include_fiber` says whether carbohydrate counts the fiber:
+USDA's does, a European label's does not.
+
+**Correcting a public food** (`corrects`) saves an own one that takes its place
+and its names in that person's searches. The public one stays as it was, and
+`get_food` on it gives `corrected_by`.
+
+**Saving** needs a `source`. More energy than pure fat (often kJ typed as kcal)
+or macros heavier than the food are refused. The same food again changes
+nothing; another one under a name already used is refused, naming the id there.
+Both writes are proposals, and undo takes them back, except a new food that a
+later alias means. A change approved after its food or alias changed again is
+refused: the newer one stays.
+
 ## Evidence library
 
 A curated, versioned library of training-science sources, embedded in the
@@ -709,6 +760,7 @@ The [exercise library](#exercise-library) adds the fractional view beside that p
 | What | Source | License | Pinned version |
 |---|---|---|---|
 | Public layer of the exercise library | [free-exercise-db](https://github.com/yuhonas/free-exercise-db) `dist/exercises.json`, 876 exercises, trimmed to `id`, `name`, `primaryMuscles`, `secondaryMuscles`, `equipment` and `category` | [Unlicense](https://unlicense.org) (public domain); the license text is vendored as `internal/training/exerciselibdata/LICENSE-free-exercise-db.md` | commit `f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5`; upstream file SHA-256 `5bb747e3fc658f095a60dcbf6d53c96627acdcc6ffb6fffde86f7e26995d40bf` |
+| Public layer of the food catalogue | [USDA FoodData Central](https://fdc.nal.usda.gov/), SR Legacy, trimmed to energy, protein, carbohydrate, fat, fiber and portions. U.S. Department of Agriculture, Agricultural Research Service. FoodData Central. fdc.nal.usda.gov. | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | release 2018-04; file hashes and how to re-import in `internal/training/foodcatalogdata/README.md` |
 | Fractional volume (primary 1, secondary 0.5) | Pelland et al., *Sports Medicine* 2025, DOI [10.1007/s40279-025-02344-w](https://doi.org/10.1007/s40279-025-02344-w) (preprint DOI 10.51224/SRXIV.460) | cited, nothing copied | n/a |
 
 - The vendored file is written only by `cmd/exerciselib-import`, which

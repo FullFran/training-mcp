@@ -461,6 +461,16 @@ var summaries = map[string]func(json.RawMessage, string) string{
 		}
 		return fmt.Sprintf("Fusionar los recuerdos %s en «%s»: %s", strings.Join(ids, ", "), in.Title, in.Body)
 	}),
+	"save_food": summary(foodSummary),
+	"set_food_alias": summary(func(in struct {
+		Alias  string `json:"alias"`
+		FoodID string `json:"food_id"`
+	}) string {
+		if in.Alias == "" {
+			return ""
+		}
+		return fmt.Sprintf("Llamar «%s» al alimento %s", in.Alias, in.FoodID)
+	}),
 	"log_body_measurements": summary(func(in bodyReadingsPayload) string {
 		if len(in.Readings) == 0 {
 			return ""
@@ -541,4 +551,55 @@ func (in bodyReadingsPayload) text() string {
 		}
 	}
 	return strings.Join(parts, "; ")
+}
+
+type foodPayload struct {
+	FoodID    string   `json:"food_id"`
+	Name      string   `json:"name"`
+	Basis     string   `json:"basis"`
+	PerAmount float64  `json:"per_amount"`
+	Kcal      *float64 `json:"kcal"`
+	Protein   *float64 `json:"protein_g"`
+	Carbs     *float64 `json:"carbs_g"`
+	Fat       *float64 `json:"fat_g"`
+	Fiber     *float64 `json:"fiber_g"`
+	Source    string   `json:"source"`
+	Corrects  string   `json:"corrects"`
+	// CarbsIncludeFiber and Portions change what the values mean.
+	CarbsIncludeFiber bool                   `json:"carbs_include_fiber"`
+	Portions          []training.FoodPortion `json:"portions"`
+}
+
+// foodSummary shows every value given, so the person checks them against the
+// label before accepting.
+func foodSummary(in foodPayload) string {
+	if in.Name == "" {
+		return ""
+	}
+	verb := "Guardar alimento"
+	if in.FoodID != "" {
+		verb = "Cambiar alimento"
+	} else if in.Corrects != "" {
+		verb = "Corregir alimento"
+	}
+	var values []string
+	for _, v := range []struct {
+		value *float64
+		unit  string
+	}{{in.Kcal, "kcal"}, {in.Protein, "g proteína"}, {in.Carbs, "g hidratos"}, {in.Fat, "g grasa"}, {in.Fiber, "g fibra"}} {
+		if v.value != nil {
+			values = append(values, formatNumber(*v.value)+" "+v.unit)
+		}
+	}
+	out := fmt.Sprintf("%s: %s, por %s %s: %s (%s)", verb, in.Name, formatNumber(cmp.Or(in.PerAmount, 100)), in.Basis, strings.Join(values, ", "), in.Source)
+	if in.CarbsIncludeFiber {
+		out += "; los hidratos incluyen la fibra"
+	}
+	for _, p := range in.Portions {
+		out += fmt.Sprintf("; 1 %s = %s %s", p.Name, formatNumber(p.Amount), in.Basis)
+	}
+	if in.Corrects != "" {
+		out += "; sustituye para ti a " + cmp.Or(training.PublicFoodName(in.Corrects), in.Corrects)
+	}
+	return out
 }

@@ -31,6 +31,7 @@ var wantActionType = map[string]string{
 	"correct_lb_sets": "set.correct_lb",
 	"memory_save":     "memory.save", "memory_forget": "memory.forget",
 	"memory_judge": "memory.judge", "memory_confirm": "memory.confirm", "memory_consolidate": "memory.consolidate",
+	"save_food": "food.save", "set_food_alias": "food.alias.set",
 	"save_exercise_entry": "exercise.library.save", "set_exercise_alias": "exercise.alias.set",
 	"log_bodyweight": "bodyweight.log", "delete_bodyweight": "bodyweight.delete", "set_session_notes": "session.notes.set",
 	"log_body_measurements": "body.log", "correct_body_measurements": "body.correct", "save_body_estimate": "body.estimate.save", "delete_body_measurements": "body.delete",
