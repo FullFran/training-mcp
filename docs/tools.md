@@ -76,7 +76,8 @@ to change it from the chat is tracked in #125.
 
 The deleting action types are `set.delete`, `session.delete`, `plan.delete`,
 `memory.forget`, `plan.exercise.remove`, `session.exercise.remove`, `exercise.note.remove`,
-`bodyweight.delete`, `body.delete`, `body.reading.remove`, `session.notes.remove`
+`bodyweight.delete`, `body.delete`, `body.reading.remove`, `session.notes.remove`,
+`meal.delete`, `meal.item.remove`, `nutrition.goals.remove`
 and `block.shorten`
 (`training.IsDeletingAction`).
 
@@ -186,6 +187,9 @@ and OQ-0005-7).
 | `memory.judge` / `memory.confirm` / `memory.consolidate` | `memory_judge` / `memory_confirm` / `memory_consolidate` |
 | `exercise.library.save` / `exercise.alias.set` | `save_exercise_entry` / `set_exercise_alias` |
 | `food.save` / `food.alias.set` | `save_food` / `set_food_alias` |
+| `meal.log` / `meal.delete` | `log_meal` / `delete_meal` |
+| `meal.update` / `meal.item.remove` | `update_meal` (`meal.item.remove` when it takes an item out or clears a field) |
+| `nutrition.goals.set` / `nutrition.goals.remove` | `set_nutrition_goals` (`nutrition.goals.remove` when it clears a target) |
 | `bodyweight.log` / `bodyweight.delete` | `log_bodyweight` / `delete_bodyweight` |
 | `body.log` | `log_body_measurements` |
 | `body.correct` / `body.reading.remove` | `correct_body_measurements` (`body.reading.remove` when it removes a site or clears a context field) |
@@ -543,8 +547,8 @@ reviewed. A field takes repeated readings separated by `/`.
 
 ## Food catalogue
 
-What a food has, from a source that can be named (#119). It does not record
-meals: that is #120.
+What a food has, from a source that can be named (#119). What was eaten goes
+in the [meal journal](#meal-journal).
 
 | Tool | What it does |
 |---|---|
@@ -590,6 +594,57 @@ nothing; another one under a name already used is refused, naming the id there.
 Both writes are proposals, and undo takes them back, except a new food that a
 later alias means. A change approved after its food or alias changed again is
 refused: the newer one stays.
+
+## Meal journal
+
+What the person ate, the totals of a day, and the daily targets they set
+(#120, migration 037). It is optional: nothing else needs it.
+In the app it is Tú › Comidas, where the person logs, corrects and deletes
+directly.
+
+| Tool | What it does |
+|---|---|
+| `log_meal` | Log a meal with all its items, stored together or not at all. An item is a catalogue food with an amount, or something by name with only the values the person gives. |
+| `update_meal` | Correct a meal's day, time, type or note, and replace, add or take out items. What is not named stays as it is. |
+| `delete_meal` | Delete a whole meal. |
+| `get_daily_nutrition` | A day's meals and items, its totals, and the targets it had. |
+| `get_nutrition_history` | The daily totals of up to 92 days (default 7), the days without meals, and averages. |
+| `get_nutrition_goals` | The daily targets the person set, if any. |
+| `set_nutrition_goals` | Set or clear daily targets from today on. |
+
+**A meal keeps its values.** Each item stores its food's id, name, amount,
+values, source and dataset version. Correcting a food later changes no past
+meal; sending an item again in `update_meal` takes the food's values now.
+
+**What is approved is what is stored.** The server puts the resolved items and
+the day in the proposal, so the person sees the values, and midnight or a
+change to the food does not alter them. A change to a meal or to the targets is
+refused if what it touches changed after it was proposed; deleting a meal
+touches all of it.
+
+**Unknown is not zero.** A missing value is `null`. `incomplete` names the
+nutrients some item does not give, whose totals are then a minimum;
+`unknown_portions` counts items without an amount, and `approximate_items`
+those marked as an estimate. A day without meals is unknown (`logged` false,
+`days_without_meals`), and never counts as zero in an average. `average` leaves
+out today, and for each nutrient the days that do not give it whole
+(`average_days`).
+
+**Fiber.** USDA counts fiber as carbohydrate and a European label does not.
+Totals add them as given, and `mixed_carbs` says when a total has both.
+
+**Days and times** are local, in the server's time zone, with the UTC offset
+stored. A time the clock skips in spring is refused; one that happens twice in
+autumn is the first. A future date is refused.
+
+**Targets** are numbers the person chose. A change applies from its day and
+earlier days keep theirs. `remaining` is given only for complete nutrients, and
+is negative when the target was passed. No tool proposes a target or judges a
+day.
+
+**Retries.** `log_meal` and `update_meal` take an `idempotency_key`: repeating
+a call with it stores nothing new (`replayed`), and `deleted` says the meal has
+been deleted since.
 
 ## Evidence library
 

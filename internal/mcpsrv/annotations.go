@@ -108,6 +108,15 @@ var toolBehaviors = map[string]toolBehavior{
 	"save_food":      overwriting("Save food"),
 	"set_food_alias": overwriting("Set food alias"),
 
+	// Meal journal (#120).
+	"log_meal":              keyed("Log meal"),
+	"update_meal":           overwriting("Update meal"),
+	"delete_meal":           overwriting("Delete meal"),
+	"get_daily_nutrition":   read("Get daily nutrition"),
+	"get_nutrition_history": read("Get nutrition history"),
+	"get_nutrition_goals":   read("Get nutrition goals"),
+	"set_nutrition_goals":   overwriting("Set nutrition goals"),
+
 	// One entry per day: logging a day again replaces it.
 	"log_bodyweight":    overwriting("Log bodyweight"),
 	"delete_bodyweight": overwriting("Delete bodyweight"),

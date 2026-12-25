@@ -156,6 +156,22 @@ section of [tools.md](tools.md).
 it is the layer that touches the data: a bug in a driving adapter shows up as a
 wrong answer, a bug here shows up as a lost training log.
 
+## Nutrition
+
+Food and meals live in the same modules as training, not in a service of their
+own: one user, one database, one approval gate and one backup. The boundary is
+in the data. A meal item copies the food's values instead of pointing at them,
+so the journal does not depend on the catalogue once written, and the catalogue
+can be replaced without rewriting history. Training code reads neither.
+
+- **Permissions:** every row belongs to a user and is read through `userStore`.
+  Agent writes are proposals like any other; those that take something away wait
+  for the person by default.
+- **Backup:** the tables are in the database snapshot. There is no separate
+  export yet.
+- **Optional:** nothing asks for meals or targets, and their absence is shown as
+  unknown, never as zero.
+
 ## Testing
 
 Every package has a test file next to it, and coverage is measured per package:

@@ -128,6 +128,10 @@ type pageData struct {
 	LbFix LbFixData
 	// Measure is one body assessment on its own page.
 	Measure MeasurePage
+	// Meals is Comidas, and Meal one meal on its own page.
+	Meals     MealsPage
+	Meal      MealPage
+	MealTypes []MealTypeOption
 	// Unit is the person's default weight unit, "kg" or "lb"; every weight
 	// shown on the page is in it. Empty is filled in by render.
 	Unit string
@@ -274,6 +278,10 @@ func NewWithOptions(service training.ServiceFor, snapshot func(context.Context, 
 		"clock":     clockText,
 		"kilos":     kilos,
 		"restClock": restClock,
+		// mealType is what the meal type select needs: the one chosen and all.
+		"mealType": func(kind string, options []MealTypeOption) map[string]any {
+			return map[string]any{"Type": kind, "Options": options}
+		},
 		// A routine created by name alone holds only the placeholder.
 		"isPlaceholder": func(it training.PlanItem) bool { return it.Exercise == placeholderExercise },
 		"isBlank": func(p training.Plan) bool {
@@ -462,6 +470,12 @@ func (s *Server) routes() {
 	s.handle("GET "+b+"/body/{id}", s.measurePage)
 	s.handle("POST "+b+"/body/{id}/update", s.updateMeasure)
 	s.handle("POST "+b+"/body/{id}/delete", s.deleteMeasure)
+	s.handle("GET "+b+"/meals", s.mealsPage)
+	s.handle("POST "+b+"/meals", s.addMealItem)
+	s.handle("POST "+b+"/meals/goals", s.saveNutritionGoals)
+	s.handle("GET "+b+"/meals/{id}", s.mealPage)
+	s.handle("POST "+b+"/meals/{id}/update", s.updateMeal)
+	s.handle("POST "+b+"/meals/{id}/delete", s.deleteMeal)
 	s.handle("POST "+b+"/s/{id}/notes", s.saveSessionNotes)
 	s.handle("GET "+b+"/blocks", s.blocksPage)
 	s.handle("POST "+b+"/blocks/goal", s.saveGoal)

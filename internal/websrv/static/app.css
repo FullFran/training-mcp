@@ -2081,3 +2081,11 @@ main.periodization { display: grid; gap: 14px; }
 @media (prefers-color-scheme: light) {
   .periodization input[type="date"], .periodization select { background: #f0f2f6; color-scheme: light; }
 }
+
+/* --- Comidas -------------------------------------------------------------- */
+.meal-days { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.meal-items { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.meal-items small { display: block; }
+.meal-note { white-space: pre-line; overflow-wrap: anywhere; }
+.body-form .body-form, .body-form .list { margin-bottom: 0; }
+#anadir { scroll-margin-top: 80px; }

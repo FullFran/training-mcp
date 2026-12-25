@@ -461,6 +461,38 @@ var summaries = map[string]func(json.RawMessage, string) string{
 		}
 		return fmt.Sprintf("Fusionar los recuerdos %s en «%s»: %s", strings.Join(ids, ", "), in.Title, in.Body)
 	}),
+	"log_meal":    summary(mealSummary),
+	"update_meal": summary(mealUpdateSummary),
+	"delete_meal": summary(func(in struct {
+		MealID int64    `json:"meal_id"`
+		OnDate string   `json:"on_date"`
+		Was    []string `json:"was"`
+	}) string {
+		if in.MealID == 0 {
+			return ""
+		}
+		if in.OnDate == "" {
+			return fmt.Sprintf("Borrar la comida %d", in.MealID)
+		}
+		return fmt.Sprintf("Borrar la comida del %s: %s", in.OnDate, strings.Join(in.Was, ", "))
+	}),
+	"set_nutrition_goals": summary(func(in struct {
+		training.Nutrients
+		Clear []string `json:"clear"`
+	}) string {
+		var parts []string
+		if values := nutrientsText(in.Nutrients); values != "" {
+			parts = append(parts, "Objetivos al día desde hoy: "+values)
+		}
+		if len(in.Clear) > 0 {
+			names := make([]string, len(in.Clear))
+			for i, name := range in.Clear {
+				names[i] = cmp.Or(nutrientLabels[name], name)
+			}
+			parts = append(parts, "quitar el objetivo de "+strings.Join(names, ", "))
+		}
+		return strings.Join(parts, "; ")
+	}),
 	"save_food": summary(foodSummary),
 	"set_food_alias": summary(func(in struct {
 		Alias  string `json:"alias"`

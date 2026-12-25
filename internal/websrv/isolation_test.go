@@ -54,6 +54,8 @@ type webWorld struct {
 	conflict string
 	// bodyweight is the date of the owner's bodyweight entry.
 	bodyweight string
+	// meal is the owner's meal.
+	meal string
 	// assessment is the owner's body assessment.
 	assessment string
 }
@@ -177,8 +179,12 @@ func newWebWorld(t *testing.T) webWorld {
 	if err != nil {
 		t.Fatal(err)
 	}
+	lunch, err := owner.LogMeal(ctx, training.MealInput{Key: "comida", Date: "2026-08-07", Note: secretMemory, Items: []training.MealItemInput{{Name: "lentejas"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
 	return webWorld{
-		assessment: itoa(measured.Assessment.ID), db: db, owner: webHandler(t, services, 1), second: webHandler(t, services, 2),
+		meal: itoa(lunch.Meal.ID), assessment: itoa(measured.Assessment.ID), db: db, owner: webHandler(t, services, 1), second: webHandler(t, services, 2),
 		set: itoa(set.ID), session: itoa(session.ID), plan: itoa(plan.ID), proposal: itoa(proposal.ID), accepted: itoa(accepted.ID), rule: itoa(rule),
 		memory: itoa(memory.Memory.ID), conflict: itoa(rival.Candidates[0].RelationID),
 		bodyweight: "2026-08-07",
@@ -191,7 +197,8 @@ func dumpDatabase(t *testing.T, db *sql.DB) string {
 	for _, table := range []string{"users", "sessions", "sets", "plans", "plan_items", "session_items", "session_feedback",
 		"exercise_notes", "exercise_groups", "volume_landmarks", "idempotency_keys",
 		"proposals", "answer_rules", "decision_records", "agent_permissions", "coach_memory", "coach_memory_revisions", "coach_memory_relations",
-		"imports", "imported_sets", "import_exercise_map", "bodyweight", "body_assessments", "body_readings", "body_estimates"} {
+		"imports", "imported_sets", "import_exercise_map", "bodyweight", "body_assessments", "body_readings", "body_estimates",
+		"meals", "meal_items", "nutrition_goals"} {
 		rows, err := db.Query(`SELECT * FROM ` + table + ` ORDER BY rowid`)
 		if err != nil {
 			t.Fatal(err)
@@ -335,6 +342,18 @@ var webRoutes = map[string]func(*testing.T){
 	}),
 	"POST /body/{id}/delete": idRoute(func(w webWorld) string { return w.assessment }, func(id string) (string, url.Values) {
 		return "/body/" + id + "/delete", url.Values{}
+	}),
+	"GET /meals": pageRoute("/meals", secretMemory),
+	"POST /meals": writeRoute("/meals", url.Values{"key": {"k"}, "date": {"2026-08-07"}, "name": {"ajeno"}},
+		`meal_items WHERE user_id=2 AND name='ajeno'`),
+	"POST /meals/goals": writeRoute("/meals/goals", url.Values{"date": {"2026-08-07"}, "kcal": {"2100"}},
+		`nutrition_goals WHERE user_id=2 AND kcal=2100`),
+	"GET /meals/{id}": testMealPageTreatsAnotherUsersIDAsMissing,
+	"POST /meals/{id}/update": idRoute(func(w webWorld) string { return w.meal }, func(id string) (string, url.Values) {
+		return "/meals/" + id + "/update", url.Values{"key": {"k"}, "part": {"meal"}, "date": {"2026-08-07"}, "note": {"robada"}}
+	}),
+	"POST /meals/{id}/delete": idRoute(func(w webWorld) string { return w.meal }, func(id string) (string, url.Values) {
+		return "/meals/" + id + "/delete", url.Values{}
 	}),
 	"POST /s/{id}/notes": idRoute(func(w webWorld) string { return w.session }, func(id string) (string, url.Values) {
 		return "/s/" + id + "/notes", url.Values{"notes": {"robadas"}}
