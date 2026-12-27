@@ -122,6 +122,8 @@ type pageData struct {
 	// delete its sets, the way a session on a past date is filled in.
 	EditSets bool
 	Error    string
+	// ErrorField names the field Error is about, so the page can mark it.
+	ErrorField string
 	// CSRF is the session's token, empty where the mount has no sessions.
 	CSRF string
 	// LbFix is the correction of past sets typed in lb but stored as kg.
@@ -290,6 +292,7 @@ func NewWithOptions(service training.ServiceFor, snapshot func(context.Context, 
 			return len(p.Items) == 1 && p.Items[0].Exercise == placeholderExercise
 		},
 		"shortDate":   shortDate,
+		"longDate":    longDate,
 		"rpeScale":    rpeScale,
 		"techniques":  func() []string { return training.Techniques },
 		"ratingScale": func() []int { return []int{0, 1, 2, 3} },
@@ -1689,6 +1692,9 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, name string, dat
 	data.CoachOn = s.opts.Coach != nil
 	data.ConnectorsOn = s.opts.Coach != nil && s.opts.Connectors != nil
 	data.Page = s.shellFor(r.Context(), name, data)
+	if name == "session.html" {
+		data.Page = sessionHeading(data, data.Page)
+	}
 	s.renderTo(w, name, data)
 }
 

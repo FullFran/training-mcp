@@ -29,17 +29,17 @@
   button.type = 'button';
   button.id = 'coach-photo';
   button.className = 'mic'; // the round composer button
-  button.textContent = '📷';
+  button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
   button.setAttribute('aria-label', 'Añadir fotos para el coach');
 
   // The button sits in the slot; the thumbnails and notes take a full row
   // above the message box, shown only when there is something in it.
   const row = document.createElement('div');
-  row.style.cssText = 'flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; align-items: center;';
+  row.className = 'attach-row';
   row.hidden = true;
   const tray = document.createElement('div');
   tray.id = 'coach-photos';
-  tray.style.cssText = 'display: flex; gap: 6px; flex-wrap: wrap;';
+  tray.className = 'attach-tray';
   const status = document.createElement('small');
   status.className = 'muted';
   status.setAttribute('aria-live', 'polite');
@@ -109,17 +109,15 @@
     tray.textContent = '';
     photos.forEach((p, i) => {
       const box = document.createElement('span');
-      box.style.cssText = 'position: relative; display: inline-block;';
+      box.className = 'attach-thumb';
       const img = document.createElement('img');
       img.src = p.url;
       img.alt = 'Foto ' + (i + 1);
-      img.style.cssText = 'width: 56px; height: 56px; object-fit: cover; border-radius: 8px; display: block;';
       const remove = document.createElement('button');
       remove.type = 'button';
-      remove.className = 'ghost';
+      remove.className = 'attach-remove';
       remove.textContent = '×';
       remove.setAttribute('aria-label', 'Quitar foto ' + (i + 1));
-      remove.style.cssText = 'position: absolute; top: -6px; right: -6px; min-height: 0; padding: 0 6px; line-height: 1.4; border-radius: 999px; background: var(--color-bg);';
       remove.addEventListener('click', () => { photos.splice(i, 1); render(); });
       box.append(img, remove);
       tray.appendChild(box);
@@ -166,12 +164,11 @@
     // show adds thumbnails of sent photos to a chat bubble.
     show(container, list) {
       const row = document.createElement('div');
-      row.style.cssText = 'display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px;';
+      row.className = 'attach-sent';
       list.forEach((p, i) => {
         const img = document.createElement('img');
         img.src = 'data:' + p.type + ';base64,' + p.data;
         img.alt = 'Foto enviada ' + (i + 1);
-        img.style.cssText = 'max-width: 120px; max-height: 120px; border-radius: 8px; display: block;';
         row.appendChild(img);
       });
       container.appendChild(row);

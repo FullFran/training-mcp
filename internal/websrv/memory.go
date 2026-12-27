@@ -74,13 +74,13 @@ func (s *Server) memoryView(m training.Memory) MemoryView {
 	v := MemoryView{
 		ID: m.ID, Type: m.Type, TypeLabel: memoryTypeLabel(m.Type), Title: m.Title, Body: m.Body, Pinned: m.Pinned,
 		Revision: m.Revision, Due: m.Due(now), Active: m.DeletedAt.IsZero() && m.SupersededBy == 0,
-		When: m.UpdatedAt.In(now.Location()).Format("2006-01-02"),
+		When: shortDate(m.UpdatedAt.In(now.Location()).Format("2006-01-02")),
 	}
 	switch {
 	case m.ForgetReason == training.MemoryConsolidated:
 		v.Status = "fusionado en el recuerdo " + strconv.FormatInt(m.ConsolidatedInto, 10)
 	case !m.DeletedAt.IsZero():
-		v.Status = "olvidado el " + m.DeletedAt.In(now.Location()).Format("2006-01-02")
+		v.Status = "olvidado el " + shortDate(m.DeletedAt.In(now.Location()).Format("2006-01-02"))
 	case m.SupersededBy != 0:
 		v.Status = "sustituido por el recuerdo " + strconv.FormatInt(m.SupersededBy, 10)
 	case v.Due:

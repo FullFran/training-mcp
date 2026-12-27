@@ -41,7 +41,7 @@ func TestPlanificarDraftShowsTheSimulatedWeek(t *testing.T) {
 	card := section(t, body, `class="chat-card proposal-card draft-card" data-proposal="`+strconv.FormatInt(p.ID, 10)+`"`, "</article>")
 	sim := section(t, card, `class="simulation"`, "</section>")
 	for _, want := range []string{
-		`Volumen semanal`, `1 vez por semana · 14 series · SI 15`,
+		`Volumen semanal`, `1 vez por semana · 14 series · SI 15`, `SI: índice de estímulo`, `RPE 8 (esfuerzo de 1 a 10)`,
 		`sim-low`, `pecho`, `5 series`, `Por debajo de tu MEV`, `MEV 8 · MRV 20`,
 		`sim-ok`, `espalda`, `4 series`, `Dentro de tu rango`, `MEV 4 · MRV 12`,
 		`sim-high`, `cuadriceps`, `3 series`, `Por encima de tu MRV`, `MRV 2`,
@@ -75,7 +75,7 @@ func TestReviewShowsTheSimulatedWeekOfPlanProposals(t *testing.T) {
 
 	body := get(t, f.handler, "/review").Body.String()
 	pending := section(t, body, "<h2>Pendientes</h2>", "</main>")
-	cards := strings.Split(pending, `<article class="card proposal"`)[1:]
+	cards := strings.Split(pending, `<article class="proposal"`)[1:]
 	byID := map[int64]string{}
 	for _, c := range cards {
 		for _, p := range []training.Proposal{edit, remove, memory} {

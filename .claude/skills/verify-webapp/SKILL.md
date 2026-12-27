@@ -32,8 +32,8 @@ The real binary serves the web app only behind OAuth, with no dev bypass. `launc
     RUN=$($V/launch.sh | tail -n 1)     # ready when it prints the run dir
     cat $RUN/ready.json                 # {"seeded": url, "empty": url, "pid": n}
 
-- `seeded`: two routines, five past sessions, today's session with one set, bodyweight, one body assessment, one memory, one pending coach proposal. `seed.json` holds today's date and session id.
-- `empty`: a second user with nothing, on the same server.
+- `seeded`: two routines, five past sessions, today's session with one set, bodyweight, one body assessment, one meal, one memory, one pending coach proposal. `seed.json` holds today's date and session id.
+- `empty`: a second user (a real `users` row) with nothing, on the same server.
 - The server clock starts at 2026-01-14 10:00 UTC on the first launch and runs from there. The browser keeps real time.
 - `$V/launch.sh $RUN` after a stop restarts on the same data.
 - The binary embeds the sources at build time: relaunch with a new run dir after changing the app.

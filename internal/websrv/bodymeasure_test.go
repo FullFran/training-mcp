@@ -74,7 +74,7 @@ func TestMeasuresTypedAtDifferentMomentsShowAsOneRecord(t *testing.T) {
 		t.Fatalf("sides = %v", sides)
 	}
 	pane := cuerpo(t, body)
-	for _, want := range []string{"Medición del 2026-08-05", "80 kg", "en ayunas · Harpenden", "Pliegue: Pectoral derecho", "9.75 mm", "mediana de 9.5 / 10", "38.75 mm", "Perímetro: Ombligo", "82 cm"} {
+	for _, want := range []string{"Medición del 5 ago 2026", "80 kg", "en ayunas · Harpenden", "Pliegue: Pectoral derecho", "9.75 mm", "mediana de 9.5 / 10", "38.75 mm", "Perímetro: Ombligo", "82 cm"} {
 		if !strings.Contains(pane, want) {
 			t.Errorf("Cuerpo lacks %q", want)
 		}

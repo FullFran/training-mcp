@@ -5,30 +5,17 @@
 
 {{template "page-head" .}}
 
-<main id="contenido" class="review" tabindex="-1">
+<main id="contenido" class="review plan-page" tabindex="-1">
   {{if .Error}}<p class="alert" role="alert">{{.Error}}</p>{{end}}
-
-  <section class="card approval" aria-label="Modo de aprobación">
-    <form method="post" action="{{.Base}}/review/mode">{{if .CSRF}}
-      <input type="hidden" name="csrf_token" value="{{.CSRF}}">{{end}}
-      <fieldset class="modes">
-        <legend>Qué hace el agente sin preguntarte</legend>
-        {{range .Review.Modes}}
-        <label class="mode{{if .Risky}} risky-mode{{end}}">
-          <input type="radio" name="mode" value="{{.Value}}"{{if eq $.Review.Mode .Value}} checked{{end}}>
-          <span class="mode-body"><strong>{{.Label}}</strong><span class="muted">{{.Details}}</span></span>
-        </label>
-        {{end}}
-      </fieldset>
-      <button type="submit" class="primary wide">Guardar modo</button>
-    </form>
-    <p class="muted mode-note">Solo se cambia aquí. Todo lo que se aplique queda en el historial y se puede deshacer.</p>
-  </section>
 
   <h2>Pendientes</h2>
   {{range .Review.Pending}}
-  <article class="card proposal">
-    <header><strong>{{.Label}}</strong> <span class="muted">{{.When}}</span></header>
+  <article class="proposal" aria-labelledby="p{{.ID}}-title">
+    <header>
+      <h3 id="p{{.ID}}-title">{{.Label}}</h3>
+      <p class="muted num">{{.When}} · sin aplicar</p>
+    </header>
+    <p class="change-label">Qué cambiará si aceptas</p>
     {{if .Summary}}<p class="summary">{{.Summary}}</p>
     <details class="raw">
       <summary>Datos exactos</summary>
@@ -39,31 +26,55 @@
       <dt>{{.Name}}</dt><dd>{{.Value}}</dd>{{end}}
     </dl>{{end}}
     {{with .Simulation}}{{template "simulation" .}}{{end}}
-    <form method="post" action="{{$.Base}}/review/{{.ID}}/accept">{{if $.CSRF}}
-      <input type="hidden" name="csrf_token" value="{{$.CSRF}}">{{end}}
-      <button type="submit" name="answer" value="allow_once" class="primary wide">{{index $.Review.Answers "allow_once"}}</button>
-      {{if .InSession}}<button type="submit" name="answer" value="allow_always" class="ghost wide">{{index $.Review.Answers "allow_always"}}</button>{{end}}
-    </form>
-    <form method="post" action="{{$.Base}}/review/{{.ID}}/reject">{{if $.CSRF}}
-      <input type="hidden" name="csrf_token" value="{{$.CSRF}}">{{end}}
-      <button type="submit" name="answer" value="reject_once" class="ghost wide">{{index $.Review.Answers "reject_once"}}</button>
-      {{if .InSession}}<button type="submit" name="answer" value="reject_always" class="ghost wide">{{index $.Review.Answers "reject_always"}}</button>{{end}}
-    </form>
+    <div class="decide">
+      <form method="post" action="{{$.Base}}/review/{{.ID}}/accept" data-saved="Propuesta aceptada">{{if $.CSRF}}
+        <input type="hidden" name="csrf_token" value="{{$.CSRF}}">{{end}}
+        <button type="submit" name="answer" value="allow_once" class="btn primary">{{index $.Review.Answers "allow_once"}}</button>
+        {{if .InSession}}<button type="submit" name="answer" value="allow_always" class="btn outline">{{index $.Review.Answers "allow_always"}}</button>{{end}}
+      </form>
+      <form method="post" action="{{$.Base}}/review/{{.ID}}/reject" data-saved="Propuesta rechazada">{{if $.CSRF}}
+        <input type="hidden" name="csrf_token" value="{{$.CSRF}}">{{end}}
+        <button type="submit" name="answer" value="reject_once" class="btn risky">{{index $.Review.Answers "reject_once"}}</button>
+        {{if .InSession}}<button type="submit" name="answer" value="reject_always" class="btn risky">{{index $.Review.Answers "reject_always"}}</button>{{end}}
+      </form>
+    </div>
   </article>
   {{else}}
-  <p class="empty">Nada pendiente.</p>
+  <div class="empty-state">
+    <h3>Nada pendiente</h3>
+    <p class="muted">Cuando el agente proponga un cambio, podrás aceptarlo o rechazarlo aquí.</p>
+    <a class="btn" href="{{.Base}}/?modo=planificar">Hablar con el coach</a>
+  </div>
   {{end}}
+
+  <section class="approval" aria-labelledby="mode-title">
+    <h2 id="mode-title">Modo de aprobación</h2>
+    <form method="post" action="{{.Base}}/review/mode" class="stack" data-saved="Modo guardado">{{if .CSRF}}
+      <input type="hidden" name="csrf_token" value="{{.CSRF}}">{{end}}
+      <fieldset class="modes">
+        <legend>Qué hace el agente sin preguntarte</legend>
+        {{range .Review.Modes}}
+        <label class="mode{{if .Risky}} risky-mode{{end}}">
+          <input type="radio" name="mode" value="{{.Value}}"{{if eq $.Review.Mode .Value}} checked{{end}}>
+          <span class="mode-body"><strong>{{.Label}}</strong><span class="muted">{{.Details}}</span></span>
+        </label>
+        {{end}}
+      </fieldset>
+      <button type="submit" class="btn">Guardar modo</button>
+    </form>
+    <p class="muted mode-note">Solo se cambia aquí. Todo lo que se aplique queda en el historial y se puede deshacer.</p>
+  </section>
 
   {{if .Review.Rules}}
   <h2>Respuestas recordadas</h2>
-  <ul class="rules">
+  <ul class="rows rules">
     {{range .Review.Rules}}
     <li>
-      <span><strong>{{.Label}}</strong> <span class="muted">{{.Remember}}</span></span>
-      <form method="post" action="{{$.Base}}/review/forget">{{if $.CSRF}}
+      <span class="row-main"><strong>{{.Label}}</strong><span class="muted">{{.Remember}}</span></span>
+      <form method="post" action="{{$.Base}}/review/forget" data-saved="Respuesta olvidada">{{if $.CSRF}}
         <input type="hidden" name="csrf_token" value="{{$.CSRF}}">{{end}}
         <input type="hidden" name="rule_id" value="{{.ID}}">
-        <button type="submit" class="ghost">Olvidar</button>
+        <button type="submit" class="btn" aria-label="Olvidar: {{.Label}}">Olvidar</button>
       </form>
     </li>
     {{end}}
@@ -72,14 +83,17 @@
 
   {{if .Review.Answered}}
   <h2>Historial</h2>
-  <ul class="answered">
+  <ul class="rows answered">
     {{range .Review.Answered}}
     <li>
-      <span><strong>{{.Label}}</strong> · {{.Status}}{{if .DecidedBy}} <span class="muted">({{.DecidedBy}})</span>{{end}}</span>
-      <span class="muted">{{.When}}{{if .Error}} · {{.Error}}{{end}}</span>
-      {{if .Undoable}}<form method="post" action="{{$.Base}}/review/{{.ID}}/undo">{{if $.CSRF}}
+      <span class="row-main">
+        <strong>{{.Label}}</strong>
+        <span class="status status-{{.Tone}}">{{.Status}}{{if .DecidedBy}} <span class="muted">({{.DecidedBy}})</span>{{end}}</span>
+        <span class="muted num">{{.When}}{{if .Error}} · {{.Error}}{{end}}</span>
+      </span>
+      {{if .Undoable}}<form method="post" action="{{$.Base}}/review/{{.ID}}/undo" data-saved="Cambio deshecho">{{if $.CSRF}}
         <input type="hidden" name="csrf_token" value="{{$.CSRF}}">{{end}}
-        <button type="submit" class="ghost">Deshacer</button>
+        <button type="submit" class="btn" aria-label="Deshacer: {{.Label}}">Deshacer</button>
       </form>{{end}}
     </li>
     {{end}}
@@ -87,6 +101,8 @@
   {{end}}
   <a class="list-row card-row" href="{{.Base}}/memory"><span class="row-main"><strong>Memoria del coach</strong></span><span class="chev" aria-hidden="true">›</span></a>
 </main>
+<div id="toast" class="toast" role="status" aria-atomic="true"></div>
+<script src="{{.Base}}/static/plan-pages.js" defer></script>
 {{template "page-foot" .}}
 </body>
 </html>

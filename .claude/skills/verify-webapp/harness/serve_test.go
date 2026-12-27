@@ -25,7 +25,8 @@ var verifyBase = time.Date(2026, 1, 14, 10, 0, 0, 0, time.UTC)
 
 const (
 	verifySeededUser int64 = 1
-	verifyEmptyUser  int64 = 2
+	// Both accounts are users rows, so keyed writes work for them.
+	verifyEmptySubject = "verify-empty"
 )
 
 func TestVerifyWebappServe(t *testing.T) {
@@ -79,7 +80,12 @@ func TestVerifyWebappServe(t *testing.T) {
 		}))
 		return l
 	}
-	seeded, empty := serve(verifySeededUser), serve(verifyEmptyUser)
+	emptyUser, err := store.ProvisionUser(context.Background(), verifyEmptySubject)
+	must(err)
+	if emptyUser == verifySeededUser {
+		t.Fatal("the empty account is the seeded one")
+	}
+	seeded, empty := serve(verifySeededUser), serve(emptyUser)
 	ready, err := json.Marshal(map[string]any{
 		"seeded": "http://" + seeded.Addr().String(),
 		"empty":  "http://" + empty.Addr().String(),
@@ -141,6 +147,12 @@ func verifySeed(t *testing.T, svc *training.Service, mcp *mcpsrv.Server) map[str
 		Body: "Molestia al press militar por encima de 30 kg; preferir mancuernas con agarre neutro."})
 	must(err)
 
+	grams, kcal, protein := 125.0, 121.0, 12.5
+	meal, err := svc.LogMeal(ctx, training.MealInput{Key: "verify-meal", Date: day(0), Type: training.MealBreakfast,
+		Items: []training.MealItemInput{{Name: "Yogur griego natural sin azúcar añadido", Amount: &grams, Unit: "g",
+			Values: training.Nutrients{Kcal: &kcal, Protein: &protein}, Source: "etiqueta"}}})
+	must(err)
+
 	must(svc.SetApprovalMode(ctx, training.ApprovalReviewAll))
 	payload, err := json.Marshal(map[string]any{"name": "Full body propuesta", "items": []map[string]any{{"exercise": "sentadilla", "target_sets": 3}}})
 	must(err)
@@ -148,5 +160,5 @@ func verifySeed(t *testing.T, svc *training.Service, mcp *mcpsrv.Server) map[str
 		func(ctx context.Context) (json.RawMessage, error) { return mcp.Apply(ctx, svc, "create_plan", payload) })
 	must(err)
 
-	return map[string]any{"today": day(0), "todaySession": today.ID, "body": body}
+	return map[string]any{"today": day(0), "todaySession": today.ID, "body": body, "meal": meal.Meal.ID}
 }

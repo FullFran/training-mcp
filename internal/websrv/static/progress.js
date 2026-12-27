@@ -1,4 +1,4 @@
-// Progreso and Tú. Progreso loads its body from /progress the first time its
+// Progreso and Tú, and the pages below them that delete something. Progreso loads its body from /progress the first time its
 // tab is shown, and again after a set is logged or a panel changed something,
 // so the home page never pays for the history it does not show. Tú's rest
 // stepper writes the shared rest target the workout's timer starts from.
@@ -47,6 +47,7 @@
     holder.querySelectorAll('[data-pg]').forEach((b) => {
       const on = b === tab;
       b.setAttribute('aria-selected', on ? 'true' : 'false');
+      b.tabIndex = on ? 0 : -1;
       const panel = $(b.getAttribute('aria-controls'));
       if (panel) panel.hidden = !on;
     });
@@ -55,9 +56,35 @@
     const tab = event.target.closest('#progress-body [data-pg]');
     if (tab) select(tab.dataset.pg);
   });
+  // Arrow keys, Home and End move along the tabs, as a tablist is expected to.
+  document.addEventListener('keydown', (event) => {
+    const tab = event.target.closest('#progress-body [data-pg]');
+    if (!tab) return;
+    const tabs = Array.from(tab.parentElement.querySelectorAll('[data-pg]'));
+    const last = tabs.length - 1;
+    const i = tabs.indexOf(tab);
+    const next = { ArrowLeft: i ? i - 1 : last, ArrowRight: i < last ? i + 1 : 0, Home: 0, End: last }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    select(tabs[next].dataset.pg);
+    tabs[next].focus();
+  });
   // A reload keeps the pane the person was reading.
   document.body.addEventListener('htmx:afterSwap', (event) => {
     if (event.target === holder) select(pane);
+  });
+
+  // --- destructive forms ask first -------------------------------------------
+  // A form with data-confirm is sent only after the app's own dialog
+  // (confirm-dialog) is answered. htmx forms use hx-confirm instead.
+  document.addEventListener('submit', (event) => {
+    const form = event.target.closest('form[data-confirm]');
+    if (!form || !window.appConfirm) return;
+    event.preventDefault();
+    window.appConfirm(form.dataset.confirm, form.dataset.confirmOk).then((ok) => {
+      // submit() fires no submit event, so it does not ask again.
+      if (ok) HTMLFormElement.prototype.submit.call(form);
+    });
   });
 
   // --- drawer links that switch screen close the drawer ----------------------

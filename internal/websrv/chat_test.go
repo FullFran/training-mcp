@@ -35,10 +35,10 @@ func TestHomeIsTheChatWithPanelButtons(t *testing.T) {
 	body := get(t, h, base+"/").Body.String()
 	nav := section(t, body, `class="panel-links"`, "</nav>")
 	for _, want := range []string{
-		`href="` + base + `/?modo=progreso" data-mode-go="progress">📅 Historial`,
+		`href="` + base + `/?modo=progreso" data-mode-go="progress">Historial`,
 		`href="` + base + `/plans"`,
 		`href="` + base + `/review"`,
-		`href="` + base + `/?modo=progreso" data-mode-go="progress">📈 Progreso`,
+		`href="` + base + `/?modo=progreso" data-mode-go="progress">Progreso`,
 	} {
 		if !strings.Contains(nav, want) {
 			t.Fatalf("panel buttons lack %s: %s", want, nav)

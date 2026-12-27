@@ -6,7 +6,7 @@ set -uo pipefail
 skill="$(cd "$(dirname "$0")" && pwd)"
 [ -d "$skill/node_modules/playwright-core" ] || { echo "run-all.sh: run 'npm ci' in $skill first" >&2; exit 2; }
 journeys=("$@")
-[ ${#journeys[@]} -gt 0 ] || journeys=(a11y targets reflow structure contrast log-set dialogs motion)
+[ ${#journeys[@]} -gt 0 ] || journeys=(a11y targets reflow structure contrast log-set dialogs motion console)
 
 build="$("$skill/launch.sh" --build-only)" || { echo "run-all.sh: build failed" >&2; exit 2; }
 trap 'rm -rf "$build"' EXIT

@@ -1,7 +1,7 @@
 /* Dark, one violet accent, 1px borders and no shadows. Used one-handed in a
    gym: every control is at least 44px (set controls 48px), 8px apart.
    Colours are declared in the tokens layer only. */
-@layer reset, tokens, base, layout, legacy, components, utilities;
+@layer reset, tokens, base, layout, legacy, components, pages, utilities;
 
 /* A short cross-fade between pages. */
 @media (prefers-reduced-motion: no-preference) {
@@ -424,7 +424,7 @@
       color: var(--color-text-muted);
       font-weight: 600;
     }
-    & button[aria-pressed="true"], & button[aria-checked="true"] { background: var(--color-accent-solid); color: var(--color-on-solid); }
+    & button[aria-pressed="true"], & button[aria-checked="true"], & button[aria-selected="true"] { background: var(--color-accent-solid); color: var(--color-on-solid); }
   }
 
   /* --- feedback: toast, inline errors, dialogs, empty states ------------- */
@@ -581,7 +581,7 @@
     text-decoration: none;
   }
 
-  /* --- Tú's rows (their page is not redesigned yet) ---------------------- */
+  /* --- Tú's rows --------------------------------------------------------- */
   .profile-card {
     display: flex;
     align-items: center;

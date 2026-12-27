@@ -171,7 +171,7 @@
 <!-- Planificar: the coach's chat, full screen. ☰ lists the conversations;
      the chips lead to the routines, the coach's pending changes and memory. -->
 <header id="plan-head" class="bar chat-bar">
-  <button type="button" id="menu-open" class="icon-btn" aria-label="Conversaciones" aria-controls="drawer" aria-expanded="false">☰</button>
+  <button type="button" id="menu-open" class="icon-btn" aria-label="Conversaciones" aria-controls="drawer" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   <div class="plan-title">
     <h1>Planificar</h1>
     {{if .CoachOn}}<button type="button" id="model-open" class="model-open" aria-haspopup="dialog" aria-controls="model-sheet" aria-label="Modelo del coach"><span id="model-name" class="muted"></span> <span aria-hidden="true">▾</span></button>{{end}}
@@ -189,13 +189,13 @@
 <!-- The menu: conversations, the account and shortcuts to other pages. -->
 <dialog id="drawer" class="drawer" aria-modal="true" aria-label="Menú">
   <button type="button" class="icon-btn drawer-close" data-close-drawer aria-label="Cerrar el menú">×</button>
-  {{if .CoachOn}}<button type="button" id="drawer-new" class="drawer-new">✎ Nueva conversación</button>{{end}}
+  {{if .CoachOn}}<button type="button" id="drawer-new" class="btn drawer-new">Nueva conversación</button>{{end}}
   <nav class="panel-links" aria-label="Paneles">
-    <a href="{{.Base}}/?modo=progreso" data-mode-go="progress">📅 Historial</a>
-    <a href="{{.Base}}/plans">📋 Rutinas</a>
-    <a id="review-link" class="{{if .PendingCount}}attention{{end}}" href="{{.Base}}/review">✅ Revisar{{if .PendingCount}} ({{.PendingCount}}){{end}}</a>
-    <a href="{{.Base}}/?modo=progreso" data-mode-go="progress">📈 Progreso</a>
-    {{if .ConnectorsOn}}<a href="{{.Base}}/coach/connectors">🔌 Conectores</a>{{end}}
+    <a href="{{.Base}}/?modo=progreso" data-mode-go="progress">Historial</a>
+    <a href="{{.Base}}/plans">Rutinas</a>
+    <a id="review-link" class="{{if .PendingCount}}attention{{end}}" href="{{.Base}}/review">Revisar{{if .PendingCount}} ({{.PendingCount}}){{end}}</a>
+    <a href="{{.Base}}/?modo=progreso" data-mode-go="progress">Progreso</a>
+    {{if .ConnectorsOn}}<a href="{{.Base}}/coach/connectors">Conectores</a>{{end}}
   </nav>
   {{if .CoachOn}}<!-- The person's conversations, filled from /coach/conversations; kept 90 days after the last message. -->
   <nav id="conversations" class="conversations" aria-label="Conversaciones"></nav>{{end}}
@@ -220,7 +220,7 @@
   <button type="button" id="coach-close" class="icon-btn sheet-close" aria-label="Cerrar el coach">×</button>
 </div>
 <!-- The rest timer keeps counting while the person talks to the coach. -->
-<p id="coach-rest" class="coach-rest" hidden><span>⏱ Descanso <span class="num" data-rest-mirror>0:00</span></span><span class="muted" data-rest-state>sigue contando</span></p>
+<p id="coach-rest" class="coach-rest" hidden><span>Descanso <span class="num" data-rest-mirror>0:00</span></span><span class="muted" data-rest-state>sigue contando</span></p>
 <main id="chat" class="chat" tabindex="-1">
   <div id="coach-log" class="coach-log" aria-live="polite">
     <!-- Deterministic cards, rendered here and never by the model. -->
@@ -246,7 +246,7 @@
             {{range .Plans}}<option value="{{.ID}}">{{.Name}} · {{.TotalSets}} series</option>{{end}}
           </select>
         </label>
-        <button type="submit" class="ghost wide">Empezar este plan</button>
+        <button type="submit" class="btn wide">Empezar este plan</button>
       </form>
       {{end}}
       {{range .Review.Pending}}
@@ -271,7 +271,7 @@
           </form>
           <form method="post" action="{{$.Base}}/review/{{.ID}}/reject">{{if $.CSRF}}
             <input type="hidden" name="csrf_token" value="{{$.CSRF}}">{{end}}
-            <button type="submit" name="answer" value="reject_once" class="ghost">Descartar</button>
+            <button type="submit" name="answer" value="reject_once" class="btn risky">Descartar</button>
           </form>
         </div>
       </article>
@@ -289,8 +289,8 @@
           </form>
           <form method="post" action="{{$.Base}}/review/{{.ID}}/reject">{{if $.CSRF}}
             <input type="hidden" name="csrf_token" value="{{$.CSRF}}">{{end}}
-            <button type="submit" name="answer" value="reject_once" class="ghost">{{index $.Review.Answers "reject_once"}}</button>
-            {{if .InSession}}<button type="submit" name="answer" value="reject_always" class="ghost">{{index $.Review.Answers "reject_always"}}</button>{{end}}
+            <button type="submit" name="answer" value="reject_once" class="btn risky">{{index $.Review.Answers "reject_once"}}</button>
+            {{if .InSession}}<button type="submit" name="answer" value="reject_always" class="btn risky">{{index $.Review.Answers "reject_always"}}</button>{{end}}
           </form>
         </div>
       </article>
@@ -333,14 +333,15 @@
     </div>
   </div>
   <form id="coach-form" class="coach-form" hidden>
-    <p id="coach-listening" class="listening" role="status" hidden>Escuchando… habla y toca 🎤 para terminar</p>
-    <textarea id="coach-text" rows="1" maxlength="4000" placeholder="Pregunta a tu coach" aria-label="Mensaje para el coach"></textarea>
+    <p id="coach-listening" class="listening" role="status" hidden>Escuchando… habla y toca el micrófono para terminar</p>
+    <label class="composer-label" for="coach-text">Mensaje para el coach</label>
+    <textarea id="coach-text" rows="1" maxlength="4000" placeholder="Escribe aquí" enterkeyhint="send"></textarea>
     <div class="composer-row">
       <div id="composer-extras" class="composer-extras"></div>
-      <button type="button" id="thinking-chip" class="chip-btn" aria-controls="model-sheet" hidden>💡 <span>Pensar</span></button>
+      <button type="button" id="thinking-chip" class="chip-btn" aria-controls="model-sheet" hidden><span>Pensar</span></button>
       <span class="grow"></span>
       <!-- Dictation: tap to talk, it stops on silence or on a second tap. -->
-      <button type="button" id="coach-mic" class="mic" aria-label="Dictar" aria-pressed="false" hidden>🎤</button>
+      <button type="button" id="coach-mic" class="mic" aria-label="Dictar" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
       <button type="submit" id="coach-send" class="send" aria-label="Enviar">↑</button>
       <button type="button" id="coach-stop" class="send" aria-label="Detener" hidden>■</button>
     </div>
@@ -467,7 +468,7 @@
        closes back to the same point. -->
   <div id="chat-launch" class="chat-launch">
     <button type="button" id="launch-open" class="launch-open" aria-controls="coach-sheet" aria-label="Pregunta a tu coach">Coach…</button>
-    <button type="button" id="launch-mic" class="mic" aria-controls="coach-sheet" aria-label="Dictar al coach">🎤</button>
+    <button type="button" id="launch-mic" class="mic" aria-controls="coach-sheet" aria-label="Dictar al coach"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
   </div>{{end}}
   <button type="button" id="finish-open" class="btn finish-open" aria-controls="finish" aria-haspopup="dialog">Terminar</button>
 </div>

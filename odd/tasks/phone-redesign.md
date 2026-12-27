@@ -29,7 +29,7 @@ the session page.
 - [x] T2 (a6b4bc8d and the next commit) (S1, S4) design tokens, base components and the training screen, with the three blockers. Route: delegated (parallel with T1).
 - [x] T3 (S1) owner reviews the direction on screenshots before the remaining pages.
 - [x] T4 (S1, S4) shell and navigation: one header, bottom bar on every page, no iframe sheet.
-- [ ] T5 (S1, S4) remaining pages: plan, progress, you, plans, review, memory, blocks, meals, catalogue, landmarks, import, past, session, measure, connectors.
+- [x] T5 (S1, S4) remaining pages: plan, progress, you, plans, review, memory, blocks, meals, catalogue, landmarks, import, past, session, measure, connectors.
 - [x] T6 (S4) a retried set post never stores a duplicate (client key, server dedupe). Route: delegated (parallel with T4).
 
 ## Log
@@ -39,3 +39,4 @@ the session page.
 - L3 (2026-12-27): T1 and T2 done. verify-webapp on the four main tabs and the live workout: all eight journeys pass. Remaining failures, all on pages of T4/T5: targets 5, reflow 15, structure 42, contrast 4. Open: a retry after a timeout can duplicate a set (no idempotency key); owner has not yet confirmed the direction (T3).
 - L4 (2026-12-27, user): "hazlo tu como tu prefieras! hazlo y mergea a main". Direction accepted as built; T3 closed. Added T6: a retried set post must not store a duplicate.
 - L5 (2026-12-27): T4 and T6 done in one commit (both touch server.go). Sets are deduplicated through the existing idempotency_keys table (Idempotency-Key header). verify-webapp: structure 0, reflow 7, targets 5, contrast 4, others 0. Open for T5: leaving the home tab now unloads the coach chat (unsent composer text is lost; resuming an in-progress reply unchecked); Comidas list still shows ISO dates; console errors are not checked by any journey.
+- L6 (2026-12-27): T5 done. Whole suite green (`go test ./...`). verify-webapp, all nine journeys pass on every page: a11y 82, targets 82, reflow 369, structure 280, contrast 246, log-set 28, dialogs 10, motion 3, console 83 checks, 0 failures. Known limits: nothing run on a real phone or screen reader; login and CSRF are not driven; a coach reply that fails while the user is on another page shows as waiting for up to about 5 minutes (needs a server "running" flag); retrying a failed set from the other control (row vs sheet) or after a reload uses a new key; landmarks still save per muscle; with a workout running, the bottom bar, the workout pill and a sticky action stack at the bottom.

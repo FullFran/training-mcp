@@ -7,7 +7,10 @@
 
 {{template "plans-main.html" .}}
 
+<div id="toast" class="toast" role="status" aria-atomic="true"></div>
+{{template "confirm-dialog" .}}
 <script src="{{.Base}}/static/htmx.min.js" defer></script>
+<script src="{{.Base}}/static/plan-pages.js" defer></script>
 {{template "page-foot" .}}
 </body>
 </html>

@@ -10,6 +10,8 @@ import (
 	"github.com/fullfran/training-mcp/internal/training"
 )
 
+const pastNoRoutine = "Esa rutina ya no existe."
+
 // pastSessionForm offers a session on an earlier date, for a workout that was
 // never logged on the day, optionally following a routine.
 func (s *Server) pastSessionForm(w http.ResponseWriter, r *http.Request) {
@@ -17,6 +19,14 @@ func (s *Server) pastSessionForm(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) renderPastForm(w http.ResponseWriter, r *http.Request, status int, message, date string) {
+	// The only errors are about the routine or about the date.
+	field := ""
+	switch {
+	case message == pastNoRoutine:
+		field = "plan_id"
+	case message != "":
+		field = "date"
+	}
 	plans, err := s.service(r.Context()).ListPlans(r.Context())
 	if err != nil {
 		s.fail(w, err)
@@ -35,7 +45,7 @@ func (s *Server) renderPastForm(w http.ResponseWriter, r *http.Request, status i
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.WriteHeader(status)
 	}
-	s.render(w, r, "past.html", pageData{Base: s.base, Today: yesterday, Session: training.Session{Date: date}, Plans: plans, Error: message})
+	s.render(w, r, "past.html", pageData{Base: s.base, Today: yesterday, Session: training.Session{Date: date}, Plans: plans, Error: message, ErrorField: field})
 }
 
 // startPastSession creates a session on an earlier date with the same call
@@ -65,7 +75,7 @@ func (s *Server) startPastSession(w http.ResponseWriter, r *http.Request) {
 	if raw := r.PostFormValue("plan_id"); raw != "" {
 		id, err := strconv.ParseInt(raw, 10, 64)
 		if err != nil || id <= 0 {
-			s.renderPastForm(w, r, http.StatusBadRequest, "Esa rutina ya no existe.", date)
+			s.renderPastForm(w, r, http.StatusBadRequest, pastNoRoutine, date)
 			return
 		}
 		planID = id
@@ -73,7 +83,7 @@ func (s *Server) startPastSession(w http.ResponseWriter, r *http.Request) {
 	session, err := s.service(r.Context()).StartPlannedSession(r.Context(), date, planID)
 	switch {
 	case errors.Is(err, training.ErrNotFound):
-		s.renderPastForm(w, r, http.StatusBadRequest, "Esa rutina ya no existe.", date)
+		s.renderPastForm(w, r, http.StatusBadRequest, pastNoRoutine, date)
 		return
 	case errors.Is(err, training.ErrValidation):
 		s.renderPastForm(w, r, http.StatusBadRequest, "Elige una fecha válida.", "")

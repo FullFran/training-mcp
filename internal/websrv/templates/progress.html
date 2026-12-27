@@ -7,27 +7,30 @@
   <span class="empty-mark" aria-hidden="true"></span>
   <h2>Tu primer entreno aparecerá aquí</h2>
   <p class="muted">Cada sesión suma a tu historial, tus mejores series y tu e1RM.</p>
-  <a class="btn primary big" href="{{$.Base}}/" data-mode-go="home">Ir a Entrenar</a>
+  <a class="btn big" href="{{$.Base}}/" data-mode-go="home">Ir a Entrenar</a>
 </div>
-<section id="pg-body" aria-label="Cuerpo">{{template "body-pane" $}}</section>
+<section id="pg-body" class="pg-pane" aria-label="Cuerpo">{{template "body-pane" $}}</section>
 {{else}}
 <div class="segmented" role="tablist" aria-label="Progreso">
   <button type="button" role="tab" id="pg-tab-history" aria-selected="true" aria-controls="pg-history" data-pg="history">Historial</button>
-  <button type="button" role="tab" id="pg-tab-exercises" aria-selected="false" aria-controls="pg-exercises" data-pg="exercises">Ejercicios</button>
-  <button type="button" role="tab" id="pg-tab-body" aria-selected="false" aria-controls="pg-body" data-pg="body">Cuerpo</button>
+  <button type="button" role="tab" id="pg-tab-exercises" aria-selected="false" aria-controls="pg-exercises" data-pg="exercises" tabindex="-1">Ejercicios</button>
+  <button type="button" role="tab" id="pg-tab-body" aria-selected="false" aria-controls="pg-body" data-pg="body" tabindex="-1">Cuerpo</button>
 </div>
 
 <div id="pg-history" class="pg-pane" role="tabpanel" aria-labelledby="pg-tab-history">
-  <div class="week-card">
-    <ol class="week-strip" aria-label="Esta semana">{{range .Week}}
-      <li class="day{{if .Done}} on{{end}}"{{if .Today}} aria-current="date"{{end}}><span>{{.Letter}}</span><i aria-hidden="true"></i></li>{{end}}
+  <section class="section" aria-labelledby="pg-week">
+    <h2 id="pg-week">Esta semana</h2>
+    <p class="stat"><span class="stat-value">{{.WeekSessions}} sesi{{if eq .WeekSessions 1}}ón{{else}}ones{{end}}</span>{{if .WeekKG}}<span class="num muted">{{wkilos .WeekKG}} {{unit}} movidos</span>{{end}}</p>
+    <ol class="week-strip" aria-label="Días de esta semana">{{range .Week}}
+      <li class="day{{if .Done}} on{{end}}"{{if .Today}} aria-current="date"{{end}}><span aria-hidden="true">{{.Letter}}</span><i aria-hidden="true">{{if .Done}}✓{{end}}</i><span class="sr-only">{{.Name}}: {{if .Done}}entrenado{{else}}sin entreno{{end}}{{if .Today}}, hoy{{end}}</span></li>{{end}}
     </ol>
-    <p class="week-sum">Esta semana: <span class="num">{{.WeekSessions}} sesi{{if eq .WeekSessions 1}}ón{{else}}ones{{end}}</span>{{if .WeekKG}} · <span class="num">{{wkilos .WeekKG}} {{unit}}</span>{{end}}</p>
-  </div>
+    <p class="hint">✓ día con entreno · el día rodeado es hoy.</p>
+  </section>
   {{if .Body.Weeks}}{{template "body-weeks" .Body}}{{end}}
-  <a class="list-row" href="{{$.Base}}/sessions/past"><span class="row-main"><strong>Añadir sesión pasada</strong><span class="muted">Un entreno que no registraste ese día</span></span><span class="chev" aria-hidden="true">›</span></a>
+  <nav class="list" aria-label="Más acciones"><a class="list-row" href="{{$.Base}}/sessions/past"><span class="row-main"><strong>Añadir sesión pasada</strong><span class="muted">Un entreno que no registraste ese día</span></span><span class="chev" aria-hidden="true">›</span></a></nav>
+  <p class="hint">SI: índice de estímulo. Cada serie cuenta según su RPE (esfuerzo de 1 a 10); una a RPE 8 vale 1.</p>
   {{range .Months}}
-  <h2 class="section-label">{{.Name}}</h2>
+  <h2>{{.Name}}</h2>
   <nav class="list" aria-label="{{.Name}}">{{range .Sessions}}
     <a class="list-row" href="{{$.Base}}/s/{{.ID}}"><span class="row-main"><strong>{{if .PlanName}}{{.PlanName}}{{else}}Entreno libre{{end}}</strong><span class="muted num">{{.Day}} · {{.SetCount}} serie{{if ne .SetCount 1}}s{{end}}{{if .KG}} · {{wkilos .KG}} {{unit}}{{end}}</span></span><span class="row-end num muted">SI {{num .TotalSI}}</span></a>{{end}}
   </nav>
@@ -36,29 +39,34 @@
 
 <div id="pg-exercises" class="pg-pane" role="tabpanel" aria-labelledby="pg-tab-exercises" hidden>
   {{if .Exercises}}
-  <nav class="list" aria-label="Ejercicios">{{range .Exercises}}
-    <a class="list-row ex-row" href="{{$.Base}}/progress/exercise?name={{.Name}}">
-      <span class="row-main"><strong>{{.Name}}</strong><span class="muted num">{{if .Group}}{{.Group}} · {{end}}<span class="best">mejor {{wt .BestWeight}} × {{.BestReps}}</span></span></span>
-      <svg class="spark" viewBox="0 0 300 80" preserveAspectRatio="none" aria-hidden="true"><polyline points="{{.Trend}}"/></svg>
-      <span class="ex-1rm"><strong class="num">{{wt .Best1RM}}</strong><span class="muted">e1RM{{if .Delta}} <span class="delta{{if gt .Delta 0.0}} up{{end}}">{{if gt .Delta 0.0}}+{{end}}{{wt .Delta}}</span>{{end}}</span></span>
-    </a>{{end}}
-  </nav>
+  <section class="section" aria-labelledby="pg-e1rm">
+    <h2 id="pg-e1rm">Mejor e1RM por ejercicio</h2>
+    <p class="hint">e1RM: peso máximo estimado para una repetición. Debajo, su cambio en las últimas sesiones.</p>
+    <nav class="list" aria-label="Ejercicios">{{range .Exercises}}
+      <a class="list-row" href="{{$.Base}}/progress/exercise?name={{.Name}}">
+        <span class="row-main"><strong>{{.Name}}</strong><span class="muted num">{{if .Group}}{{.Group}} · {{end}}mejor {{wt .BestWeight}} × {{.BestReps}}</span></span>
+        <svg class="spark" viewBox="0 0 300 80" preserveAspectRatio="none" aria-hidden="true"><polyline points="{{.Trend}}"/></svg>
+        <span class="row-value"><strong class="num">{{wt .Best1RM}} {{unit}}</strong><span class="delta num{{if gt .Delta 0.0}} up{{end}}">{{if .Delta}}{{if gt .Delta 0.0}}+{{end}}{{wt .Delta}} {{unit}}{{else}}sin cambio{{end}}</span></span>
+      </a>{{end}}
+    </nav>
+  </section>
   {{else}}
-  <p class="muted pg-note">Aún no hay series de trabajo con peso en el último año.</p>
+  <p class="muted pg-note">Aún no hay series de trabajo con peso en el último año. Registra una en Entrenar y aparecerá aquí.</p>
   {{end}}
 
   {{if .Recommend}}
-  <h2 class="section-label">Semana que viene</h2>
-  <section class="recommend" aria-label="Recomendación de volumen">
-    <ul>
+  <section class="section recommend" aria-labelledby="pg-next">
+    <h2 id="pg-next">Semana que viene</h2>
+    <p class="hint">Series que conviene añadir o quitar por músculo, según tus valoraciones.</p>
+    <ul class="list">
       {{range .Recommend}}
-      <li class="{{if gt .SetsDelta 0}}up{{else if lt .SetsDelta 0}}down{{end}}">
-        <span class="name">{{.MuscleGroup}}</span>
-        <span class="delta">{{if gt .SetsDelta 0}}+{{end}}{{.SetsDelta}}</span>
-        <span class="why">
-          {{.Advice}}{{if .LastWeekSets}} · hiciste {{.LastWeekSets}}{{end}}
-          <span class="conf conf-{{.Confidence}}">{{.Samples}} valoración{{if ne .Samples 1}}es{{end}} · confianza {{.Confidence}}</span>
+      <li class="list-row static{{if gt .SetsDelta 0}} up{{else if lt .SetsDelta 0}} down{{end}}">
+        <span class="row-main">
+          <strong class="cap-first">{{.MuscleGroup}}</strong>
+          <span class="muted">{{.Advice}}{{if .LastWeekSets}} · hiciste {{.LastWeekSets}}{{end}}</span>
+          <span class="hint conf-{{.Confidence}}">{{.Samples}} valoración{{if ne .Samples 1}}es{{end}} · confianza {{.Confidence}}</span>
         </span>
+        <span class="row-value delta">{{if gt .SetsDelta 0}}+{{end}}{{.SetsDelta}}</span>
       </li>
       {{end}}
     </ul>
@@ -66,29 +74,34 @@
   {{end}}
 
   {{if .Volume}}
-  <h2 class="section-label">Volumen por músculo</h2>
-  <section class="volume" aria-label="Volumen por grupo muscular">
-    {{$max := 0.0}}{{range .Volume}}{{if gt .TotalSI $max}}{{$max = .TotalSI}}{{end}}{{end}}
-    {{range .Volume}}
-    <div class="row-v">
-      <span class="name">{{if .MuscleGroup}}{{.MuscleGroup}}{{else}}sin grupo{{end}}</span>
-      <span class="vbar" role="img" aria-label="{{if .MuscleGroup}}{{.MuscleGroup}}{{else}}sin grupo{{end}}: {{num .TotalSI}}"><span style="width:{{pct .TotalSI $max}}%"></span></span>
-      <span class="val num">{{num .TotalSI}}</span>
+  <section class="section" aria-labelledby="pg-volume">
+    <h2 id="pg-volume">Volumen por músculo</h2>
+    <p class="hint">SI total por grupo muscular. SI: índice de estímulo; una serie a RPE 8 vale 1.</p>
+    <div class="volume" role="group" aria-label="Volumen por grupo muscular">
+      {{$max := 0.0}}{{range .Volume}}{{if gt .TotalSI $max}}{{$max = .TotalSI}}{{end}}{{end}}
+      {{range .Volume}}
+      <div class="row-v">
+        <span class="name">{{if .MuscleGroup}}{{.MuscleGroup}}{{else}}sin grupo{{end}}</span>
+        <span class="vbar" aria-hidden="true"><span style="width:{{pct .TotalSI $max}}%"></span></span>
+        <span class="val num">{{num .TotalSI}}</span>
+      </div>
+      {{end}}
     </div>
-    {{end}}
   </section>
   {{end}}
 
   {{with .Weekly.Rows}}
-  <h2 class="section-label">Series por semana</h2>
-  <section class="weekly card" aria-label="Series de trabajo por grupo muscular y semana">
-    <table>
-      <thead><tr><th scope="col">Grupo</th>{{range $.Stats.Weekly.Weeks}}<th scope="col" data-week="{{.Start}}">{{.Label}}</th>{{end}}</tr></thead>
-      <tbody>{{range .}}{{$g := .MuscleGroup}}
-        <tr><th scope="row">{{if $g}}{{$g}}{{else}}sin grupo{{end}}</th>{{range .Cells}}<td data-cell="{{$g}} {{.Week}}"><strong class="num">{{if .Sets}}{{.Sets}}{{else}}–{{end}}</strong>{{if .SI}}<small class="muted num">SI {{num .SI}}</small>{{end}}</td>{{end}}</tr>{{end}}
-      </tbody>
-    </table>
-    <p class="muted">Series de trabajo de lunes a domingo, sin calentamientos.</p>
+  <section class="section" aria-label="Series de trabajo por grupo muscular y semana">
+    <h2 id="pg-weekly">Series por semana</h2>
+    <p class="hint">Series de trabajo de lunes a domingo, sin calentamientos. La tabla se desplaza hacia los lados.</p>
+    <div class="scroll-x" role="region" aria-labelledby="pg-weekly" tabindex="0">
+      <table>
+        <thead><tr><th scope="col">Grupo</th>{{range $.Stats.Weekly.Weeks}}<th scope="col" data-week="{{.Start}}">{{.Label}}</th>{{end}}</tr></thead>
+        <tbody>{{range .}}{{$g := .MuscleGroup}}
+          <tr><th scope="row" class="cap-first">{{if $g}}{{$g}}{{else}}sin grupo{{end}}</th>{{range .Cells}}<td data-cell="{{$g}} {{.Week}}"><strong class="num">{{if .Sets}}{{.Sets}}{{else}}–{{end}}</strong>{{if .SI}}<small class="num">SI {{num .SI}}</small>{{end}}</td>{{end}}</tr>{{end}}
+        </tbody>
+      </table>
+    </div>
   </section>
   {{end}}
 </div>
@@ -99,60 +112,65 @@
 {{end}}
 {{end}}{{end}}
 
-{{/* Historial's bodyweight card: each recent week's working volume beside its
-     mean bodyweight, and the 90-day line. Shown only once there are entries;
-     it reports numbers and judges none. */}}
-{{define "body-weeks"}}<section class="chart-card body-weeks" aria-label="Peso corporal y volumen">
-  <div class="chart-head"><strong>Peso corporal y volumen</strong><span class="muted">por semana</span></div>
-  <svg class="spark big" viewBox="0 0 300 80" preserveAspectRatio="none" aria-hidden="true"><polyline points="{{.Trend}}"/></svg>
-  <table>
-    <thead><tr><th scope="col">Semana</th><th scope="col">Volumen</th><th scope="col">Peso medio</th></tr></thead>
-    <tbody>{{range .Weeks}}
-      <tr><th scope="row">{{.Label}}</th><td class="num">{{if .KG}}{{wkilos .KG}} {{unit}}{{else}}–{{end}}</td><td class="num">{{if .Entries}}{{wt .AvgKG}} {{unit}}{{else}}–{{end}}</td></tr>{{end}}
-    </tbody>
-  </table>
+{{/* Historial's bodyweight card: the latest weight and its change, the 90-day
+     line, and each recent week's working volume beside its mean bodyweight.
+     Shown only once there are entries; it reports numbers and judges none. */}}
+{{define "body-weeks"}}<section class="section" aria-label="Peso corporal y volumen">
+  <h2 id="pg-weight">Peso corporal y volumen</h2>
+  {{with .Summary}}<p class="stat"><span class="stat-value">{{wt .Last.WeightKG}} {{unit}}</span>{{if gt .Count 1}}<span class="muted num">{{if gt .ChangeKG 0.0}}+{{end}}{{wt .ChangeKG}} {{unit}} en 90 días</span>{{end}}</p>{{end}}
+  {{if and .Summary (gt .Summary.Count 1)}}<svg class="spark big" viewBox="0 0 300 80" preserveAspectRatio="none" role="img" aria-label="Línea del peso corporal de los últimos 90 días. La media de cada semana está en la tabla."><polyline points="{{.Trend}}"/></svg>{{end}}
+  <div class="scroll-x" role="region" aria-labelledby="pg-weight" tabindex="0">
+    <table>
+      <thead><tr><th scope="col">Semana</th><th scope="col">Volumen</th><th scope="col">Peso medio</th></tr></thead>
+      <tbody>{{range .Weeks}}
+        <tr><th scope="row">{{.Label}}</th><td class="num">{{if .KG}}{{wkilos .KG}} {{unit}}{{else}}–{{end}}</td><td class="num">{{if .Entries}}{{wt .AvgKG}} {{unit}}{{else}}–{{end}}</td></tr>{{end}}
+      </tbody>
+    </table>
+  </div>
 </section>{{end}}
 
 {{/* Cuerpo: today's bodyweight in one optional form, then the recent entries.
      The heading says whether today has a weight; nothing else asks for it. */}}
 {{define "body-pane"}}{{with .Stats.Body}}
-  <form class="card body-form" method="post" action="{{$.Base}}/bodyweight" hx-post="{{$.Base}}/bodyweight" hx-target="#progress-body" hx-swap="innerHTML" autocomplete="off">{{if $.CSRF}}
+  <form class="section form" method="post" action="{{$.Base}}/bodyweight" hx-post="{{$.Base}}/bodyweight" hx-target="#progress-body" hx-swap="innerHTML" autocomplete="off">{{if $.CSRF}}
     <input type="hidden" name="csrf_token" value="{{$.CSRF}}">{{end}}
     <h2>{{with .Logged}}Hoy: <span class="num">{{wt .WeightKG}} {{unit}}</span>{{else}}¿Cuánto pesas hoy?{{end}}</h2>
-    {{if .Error}}<p class="alert" role="alert">{{.Error}}</p>{{end}}
-    <div class="body-fields">
-      <label class="field"><span>Peso</span><input type="number" name="weight" inputmode="decimal" step="any" min="0" required{{with .Logged}} value="{{wt .WeightKG}}"{{end}}></label>
-      {{template "unit-select" $}}
+    {{if .Error}}<p id="bw-error" class="alert" role="alert">{{.Error}}</p>{{end}}
+    <div class="fields">
+      <label class="field"><span>Peso</span><input type="number" name="weight" inputmode="decimal" step="any" min="0" required{{if .Error}} aria-invalid="true" aria-describedby="bw-error"{{end}}{{with .Logged}} value="{{wt .WeightKG}}"{{end}}></label>
+      <label class="field"><span>Unidad</span>{{template "unit-select" $}}</label>
       <label class="field"><span>Fecha</span><input type="date" name="date" value="{{.Today}}" required></label>
     </div>
     <label class="field"><span>Nota (opcional)</span><input type="text" name="note" maxlength="500" placeholder="En ayunas, tras un viaje…"></label>
     <button type="submit" class="primary wide">Guardar peso</button>
-    <p class="muted">Un registro por día: guardar otro el mismo día lo sustituye.</p>
+    <p class="hint">Un registro por día: guardar otro el mismo día lo sustituye.</p>
   </form>
   {{with .Summary}}
-  <section class="chart-card" aria-label="Últimos 90 días">
-    <div class="chart-head"><strong>Últimos 90 días</strong><span class="muted num">{{.Count}} registro{{if ne .Count 1}}s{{end}}</span></div>
-    <svg class="spark big" viewBox="0 0 300 80" preserveAspectRatio="none" aria-hidden="true"><polyline points="{{$.Stats.Body.Trend}}"/></svg>
-    <dl class="body-numbers">
-      <div><dt>Último</dt><dd class="num">{{wt .Last.WeightKG}} {{unit}}</dd></div>
+  <section class="section divided" aria-label="Últimos 90 días">
+    <h2>Últimos 90 días</h2>
+    <p class="stat"><span class="stat-value">{{wt .Last.WeightKG}} {{unit}}</span>{{if gt .Count 1}}<span class="muted num">{{if gt .ChangeKG 0.0}}+{{end}}{{wt .ChangeKG}} {{unit}} de cambio</span>{{end}}</p>
+    {{if gt .Count 1}}<svg class="spark big" viewBox="0 0 300 80" preserveAspectRatio="none" role="img" aria-label="Línea del peso corporal de los últimos 90 días. Último, media, mínimo y máximo debajo."><polyline points="{{$.Stats.Body.Trend}}"/></svg>{{else}}<p class="hint">Con un segundo registro verás la línea y el cambio.</p>{{end}}
+    <dl class="stats">
       <div><dt>Media 7 días</dt><dd class="num">{{wt .Avg7.WeightKG}} {{unit}}</dd></div>
       <div><dt>Mínimo</dt><dd class="num">{{wt .Min.WeightKG}} {{unit}}</dd></div>
       <div><dt>Máximo</dt><dd class="num">{{wt .Max.WeightKG}} {{unit}}</dd></div>
-      <div><dt>Cambio</dt><dd class="num">{{if gt .ChangeKG 0.0}}+{{end}}{{wt .ChangeKG}} {{unit}}</dd></div>
+      <div><dt>Registros</dt><dd class="num">{{.Count}}</dd></div>
     </dl>
   </section>
   {{end}}
   {{if .Recent}}
-  <h2 class="section-label">Registros</h2>
-  <ul class="list body-list" aria-label="Registros de peso">{{range .Recent}}
-    <li class="list-row static"><span class="row-main"><strong class="num">{{wt .WeightKG}} {{unit}}</strong><span class="muted">{{shortDate .Date}}{{if .Note}} · {{.Note}}{{end}}</span></span>
-      <form method="post" action="{{$.Base}}/bodyweight/delete" hx-post="{{$.Base}}/bodyweight/delete" hx-target="#progress-body" hx-swap="innerHTML">{{if $.CSRF}}
-        <input type="hidden" name="csrf_token" value="{{$.CSRF}}">{{end}}
-        <input type="hidden" name="date" value="{{.Date}}">
-        <button type="submit" class="mini danger" aria-label="Borrar el peso del {{shortDate .Date}}">Borrar</button>
-      </form>
-    </li>{{end}}
-  </ul>
+  <section class="section divided" aria-labelledby="bw-list">
+    <h2 id="bw-list">Registros</h2>
+    <ul class="list" aria-label="Registros de peso">{{range .Recent}}
+      <li class="list-row static"><span class="row-main"><strong class="num">{{wt .WeightKG}} {{unit}}</strong><span class="muted">{{shortDate .Date}}{{if .Note}} · {{.Note}}{{end}}</span></span>
+        <form method="post" action="{{$.Base}}/bodyweight/delete" hx-post="{{$.Base}}/bodyweight/delete" hx-target="#progress-body" hx-swap="innerHTML" hx-confirm="¿Borrar el peso del {{shortDate .Date}}?">{{if $.CSRF}}
+          <input type="hidden" name="csrf_token" value="{{$.CSRF}}">{{end}}
+          <input type="hidden" name="date" value="{{.Date}}">
+          <button type="submit" class="mini danger" aria-label="Borrar el peso del {{shortDate .Date}}">Borrar</button>
+        </form>
+      </li>{{end}}
+    </ul>
+  </section>
   {{end}}
 {{end}}{{template "measures" .}}{{end}}
 
@@ -166,31 +184,36 @@
 {{template "page-head" .}}
 
 {{with .Exercise}}
-<main id="contenido" class="screen ex-detail" tabindex="-1">
+<main id="contenido" class="page ex-detail" tabindex="-1">
 
-  <section class="chart-card" aria-label="e1RM por sesión">
-    <div class="chart-head">
-      <span class="muted">Mejor e1RM</span>
-      {{if .Delta}}<span class="delta{{if gt .Delta 0.0}} up{{end}} num">{{if gt .Delta 0.0}}+{{end}}{{wt .Delta}} {{unit}}</span>{{end}}
-    </div>
-    {{with .Best}}<strong class="big-num num">{{wt .Est1RM}} <small>{{unit}}</small></strong>{{end}}
-    <svg class="spark big" viewBox="0 0 300 80" preserveAspectRatio="none" aria-hidden="true"><polyline points="{{.Trend}}"/></svg>
+  <section class="section" aria-labelledby="ex-e1rm">
+    <h2 id="ex-e1rm">Último e1RM</h2>
+    <p class="stat"><span class="stat-value">{{wt .Latest}} <small>{{unit}}</small></span>{{if gt .Points 1}}<span class="delta num{{if gt .Delta 0.0}} up{{end}}">{{if gt .Delta 0.0}}+{{end}}{{wt .Delta}} {{unit}} en {{.Points}} sesiones</span>{{end}}</p>
+    <svg class="spark big" viewBox="0 0 300 80" preserveAspectRatio="none" role="img" aria-label="Línea del mejor e1RM de cada sesión, de {{wt .First}} a {{wt .Latest}} {{unit}}. Las cifras de cada sesión están en Historial."><polyline points="{{.Trend}}"/></svg>
+    <p class="hint">e1RM: peso máximo estimado para una repetición.{{with .Best}} Tu mejor: <span class="num">{{wt .Est1RM}} {{unit}}</span>.{{end}}</p>
   </section>
 
-  <h2 class="section-label">Mejores series</h2>
-  <ol class="list best-sets">{{range .Top}}
-    <li class="list-row"><span class="row-main"><strong class="num">{{wt .WeightKG}} × {{.Reps}}</strong><span class="muted">{{shortDate .Date}}{{if and .RPE (not .RPEImputed)}} · RPE {{num .RPE}}{{end}}</span></span><span class="num muted">e1RM {{wt .Est1RM}}</span></li>{{end}}
-  </ol>
+  <section class="section" aria-labelledby="ex-top">
+    <h2 id="ex-top">Mejores series</h2>
+    <p class="hint">RPE: esfuerzo de 1 a 10; 10 es no poder hacer otra repetición.</p>
+    <ol class="list">{{range .Top}}
+      <li class="list-row static"><span class="row-main"><strong class="num">{{wt .WeightKG}} × {{.Reps}}</strong><span class="muted">{{shortDate .Date}}{{if and .RPE (not .RPEImputed)}} · RPE {{num .RPE}}{{end}}</span></span><span class="row-end num muted">e1RM {{wt .Est1RM}}</span></li>{{end}}
+    </ol>
+  </section>
 
   {{with .DropOff}}
-  <h2 class="section-label">Fatiga entre series · última sesión</h2>
-  <p class="card pg-note">{{.Explanation}}</p>
+  <section class="section" aria-labelledby="ex-drop">
+    <h2 id="ex-drop">Fatiga entre series · última sesión</h2>
+    <p>{{.Explanation}}</p>
+  </section>
   {{end}}
 
-  <h2 class="section-label">Historial</h2>
-  <ol class="list">{{range .Days}}
-    <li class="list-row"><span class="row-main"><strong>{{.Day}}</strong><span class="muted num">{{range $i, $s := .Sets}}{{if $i}} · {{end}}{{wt $s.WeightKG}} × {{$s.Reps}}{{end}}</span></span><span class="num muted">{{wt .Best}}</span></li>{{end}}
-  </ol>
+  <section class="section" aria-labelledby="ex-history">
+    <h2 id="ex-history">Historial</h2>
+    <ol class="list">{{range .Days}}
+      <li class="list-row static"><span class="row-main"><strong>{{.Day}}</strong><span class="muted num">{{range $i, $s := .Sets}}{{if $i}} · {{end}}{{wt $s.WeightKG}} × {{$s.Reps}}{{end}}</span></span><span class="row-end num muted">e1RM {{wt .Best}}</span></li>{{end}}
+    </ol>
+  </section>
 </main>
 {{end}}
 {{template "page-foot" .}}

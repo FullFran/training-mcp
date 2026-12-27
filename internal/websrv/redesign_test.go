@@ -102,7 +102,7 @@ func TestStylesheetColoursComeFromTokens(t *testing.T) {
 		t.Fatal(err)
 	}
 	css := string(raw)
-	if !strings.Contains(css, "@layer reset, tokens, base, layout, legacy, components, utilities;") {
+	if !strings.Contains(css, "@layer reset, tokens, base, layout, legacy, components, pages, utilities;") {
 		t.Fatal("layer order not declared")
 	}
 	if strings.Contains(css, "prefers-color-scheme") {
@@ -125,8 +125,8 @@ func TestStylesheetColoursComeFromTokens(t *testing.T) {
 		if found := regexp.MustCompile(`:[^;{}]*(#[0-9a-fA-F]{3,8}\b|rgba?\()`).FindAllString(string(sheet), 5); found != nil {
 			t.Errorf("%s: colours outside the tokens layer: %q", name, found)
 		}
-		if !strings.Contains(string(sheet), "@layer legacy {") {
-			t.Errorf("%s: its rules are not in the legacy layer", name)
+		if !strings.Contains(string(sheet), "@layer pages {") {
+			t.Errorf("%s: its rules are not in the pages layer", name)
 		}
 	}
 	if strings.Contains(css, "@layer legacy {") {

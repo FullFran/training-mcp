@@ -44,8 +44,8 @@ func shellPages(t *testing.T) (func(string) string, []shellPage) {
 		{base + "/memory", "Memoria", "Planificar", plans},
 		{base + "/blocks", "Bloques", "Planificar", plans},
 		{base + "/coach/connectors", "Conectores", "Planificar", plans},
-		{s, "Sesión del ", "Progreso", progress},
-		{s + "?editar=1", "Editar series del ", "Progreso", strings.TrimPrefix(s, base)},
+		{s, "Entreno libre · ", "Progreso", progress},
+		{s + "?editar=1", "Editar series · ", "Progreso", strings.TrimPrefix(s, base)},
 		{base + "/sessions/past", "Añadir sesión pasada", "Progreso", progress},
 		{base + "/progress/exercise?name=banca", "banca", "Progreso", progress},
 		{base + "/meals", "Comidas", "Tú", you},
@@ -146,9 +146,9 @@ func TestPagesKeepTheRunningWorkoutInReach(t *testing.T) {
 		if p.back != "" && !strings.Contains(body, base+"/static/page.js") {
 			t.Errorf("%s does not keep the pill", p.path)
 		}
-		if strings.HasPrefix(p.title, "Sesión del") {
+		if strings.HasPrefix(p.title, "Entreno libre · ") {
 			header := section(t, body, `class="page-head"`, "</header>")
-			if regexp.MustCompile(`\d{4}-\d{2}-\d{2}`).MatchString(header) || !regexp.MustCompile(`(lun|mar|mié|jue|vie|sáb|dom) \d+ [a-z]{3} · hoy`).MatchString(header) {
+			if regexp.MustCompile(`\d{4}-\d{2}-\d{2}`).MatchString(header) || !regexp.MustCompile(`(?s)<h1>Entreno libre · (lun|mar|mié|jue|vie|sáb|dom) \d+ [a-z]{3}</h1>\s*<span class="date-chip">hoy</span>`).MatchString(header) {
 				t.Errorf("session header date: %s", header)
 			}
 		}

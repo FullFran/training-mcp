@@ -9,7 +9,7 @@
 
 {{template "page-head" .}}
 
-<main id="contenido" class="periodization" tabindex="-1">
+<main id="contenido" class="periodization plan-page" tabindex="-1">
   {{if .Error}}<p class="alert" role="alert">{{.Error}}</p>{{end}}
   {{$pz := .Periodization}}
 
@@ -22,13 +22,13 @@
 
   {{if not $pz.Single}}
   <section class="pz-section" aria-labelledby="pz-goals-title">
-    <h2 id="pz-goals-title" class="section-label">Objetivo</h2>
+    <h2 id="pz-goals-title">Objetivo</h2>
     {{range $pz.Goals}}
-    <div class="card pz-goal">
-      <p class="pz-goal-text"><strong>{{.Text}}</strong>{{if .TargetDate}} <span class="muted num">· {{.TargetDate}}</span>{{end}}</p>
+    <div class="pz-goal">
+      <p class="pz-goal-text"><strong>{{.Text}}</strong>{{if .TargetDate}} <span class="muted num">· {{shortDate .TargetDate}}</span>{{end}}</p>
       <details class="pz-edit">
         <summary>Editar objetivo</summary>
-        <form method="post" action="{{$.Base}}/blocks/goal" class="pz-form">{{if $.CSRF}}
+        <form method="post" action="{{$.Base}}/blocks/goal" class="pz-form" data-saved="Objetivo guardado">{{if $.CSRF}}
           <input type="hidden" name="csrf_token" value="{{$.CSRF}}">{{end}}
           <input type="hidden" name="goal_id" value="{{.ID}}">
           <label class="field"><span>Objetivo</span><input type="text" name="text" value="{{.Text}}" maxlength="500" required></label>
@@ -40,7 +40,7 @@
     {{end}}
     <details class="pz-edit"{{if $pz.Empty}} open{{end}}>
       <summary>Nuevo objetivo</summary>
-      <form method="post" action="{{$.Base}}/blocks/goal" class="pz-form">{{if $.CSRF}}
+      <form method="post" action="{{$.Base}}/blocks/goal" class="pz-form" data-saved="Objetivo creado">{{if $.CSRF}}
         <input type="hidden" name="csrf_token" value="{{$.CSRF}}">{{end}}
         <label class="field"><span>Objetivo, con tus palabras</span><input type="text" name="text" maxlength="500" required></label>
         <label class="field"><span>Fecha (opcional)</span><input type="date" name="target_date"></label>
@@ -51,16 +51,16 @@
   {{end}}
 
   {{with $pz.Shown}}
-  <section class="card pz-block" aria-labelledby="pz-block-title">
+  <section class="pz-block" aria-labelledby="pz-block-title">
     <span class="eyebrow">{{.StatusLabel}}</span>
     <h2 id="pz-block-title" class="pz-intent">{{.Intent}}</h2>
     <p class="muted pz-meta">{{.AdvanceLabel}} · {{.Days}} · {{.Count}}</p>
     {{if .GoalText}}<p class="muted">Objetivo: {{.GoalText}}</p>{{end}}
-    {{if .StartDate}}<p class="muted num">{{.StartDate}}{{if .EndDate}} → {{.EndDate}}{{end}}{{if .EndedOn}} · terminado el {{.EndedOn}}{{end}}</p>{{end}}
+    {{if .StartDate}}<p class="muted num">{{shortDate .StartDate}}{{if .EndDate}} → {{shortDate .EndDate}}{{end}}{{if .EndedOn}} · terminado el {{shortDate .EndedOn}}{{end}}</p>{{end}}
 
     {{if .Next}}
     <section id="pz-next" class="pz-next" aria-label="Lo siguiente">
-      <span class="section-label">Siguiente</span>
+      <h3>Siguiente</h3>
       <strong class="pz-next-name">{{.Next.PlanName}}</strong>
       <form method="post" action="{{$.Base}}/plan">{{if $.CSRF}}
         <input type="hidden" name="csrf_token" value="{{$.CSRF}}">{{end}}
@@ -72,7 +72,7 @@
 
     {{with .Current}}
     <section id="pz-current" class="pz-current" aria-label="Microciclo actual">
-      <span class="section-label">Microciclo {{.Position}}{{if .Label}} · {{.Label}}{{end}}</span>
+      <h3>Microciclo {{.Position}}{{if .Label}} · {{.Label}}{{end}}</h3>
       {{if .Modifiers}}<p class="muted">{{.Modifiers}}</p>{{end}}
       {{if .Routines}}<ul class="pz-routines">{{range .Routines}}
         <li><span>{{if .PlanName}}{{.PlanName}}{{else}}Rutina borrada{{end}}</span> <span class="pz-tag">{{.Status}}</span></li>{{end}}
@@ -82,7 +82,7 @@
 
     <div class="pz-actions">
       {{if .Startable}}
-      <form method="post" action="{{$.Base}}/blocks/advance" class="pz-form">{{if $.CSRF}}
+      <form method="post" action="{{$.Base}}/blocks/advance" class="pz-form" data-saved="Bloque activado">{{if $.CSRF}}
         <input type="hidden" name="csrf_token" value="{{$.CSRF}}">{{end}}
         <input type="hidden" name="block_id" value="{{.ID}}">
         <input type="hidden" name="action" value="activate">
@@ -91,13 +91,13 @@
       </form>
       {{end}}
       {{if and .Active .Sequence .Current}}
-      <form method="post" action="{{$.Base}}/blocks/advance">{{if $.CSRF}}
+      <form method="post" action="{{$.Base}}/blocks/advance" data-saved="Microciclo cerrado">{{if $.CSRF}}
         <input type="hidden" name="csrf_token" value="{{$.CSRF}}">{{end}}
         <input type="hidden" name="block_id" value="{{.ID}}">
         <input type="hidden" name="action" value="complete_microcycle">
         <button type="submit" class="btn">Cerrar microciclo {{.Current.Position}}</button>
       </form>
-      <form method="post" action="{{$.Base}}/blocks/advance">{{if $.CSRF}}
+      <form method="post" action="{{$.Base}}/blocks/advance" data-confirm="¿Saltar el microciclo {{.Current.Position}}?" data-confirm-ok="Sí, saltar" data-saved="Microciclo saltado">{{if $.CSRF}}
         <input type="hidden" name="csrf_token" value="{{$.CSRF}}">{{end}}
         <input type="hidden" name="block_id" value="{{.ID}}">
         <input type="hidden" name="action" value="skip_microcycle">
@@ -105,7 +105,7 @@
       </form>
       {{end}}
       {{if not .Done}}
-      <form method="post" action="{{$.Base}}/blocks/advance">{{if $.CSRF}}
+      <form method="post" action="{{$.Base}}/blocks/advance" data-confirm="¿Terminar este bloque?" data-confirm-ok="Sí, terminar" data-saved="Bloque terminado">{{if $.CSRF}}
         <input type="hidden" name="csrf_token" value="{{$.CSRF}}">{{end}}
         <input type="hidden" name="block_id" value="{{.ID}}">
         <input type="hidden" name="action" value="close">
@@ -116,14 +116,14 @@
   </section>
 
   <section class="pz-section" aria-labelledby="pz-timeline-title">
-    <h2 id="pz-timeline-title" class="section-label">Microciclos</h2>
+    <h2 id="pz-timeline-title">Microciclos</h2>
     <ol class="pz-timeline">{{$block := .}}{{range .Microcycles}}
       <li class="pz-micro{{if .IsCurrent}} is-current{{end}}">
         <details{{if .IsCurrent}} open{{end}}>
           <summary>
             <span class="pz-pos num">{{.Position}}</span>
             <span class="row-main"><strong>{{if .Label}}{{.Label}}{{else}}Microciclo {{.Position}}{{end}}</strong>
-              <span class="muted">{{.StateLabel}}{{if .StartDate}} · <span class="num">{{.StartDate}}</span>{{end}}{{if .Modifiers}} · {{.Modifiers}}{{end}}</span></span>
+              <span class="muted">{{.StateLabel}}{{if .StartDate}} · <span class="num">{{shortDate .StartDate}}</span>{{end}}{{if .Modifiers}} · {{.Modifiers}}{{end}}</span></span>
             <span class="pz-tally num muted">{{.Tally}}</span>
           </summary>
           <div class="pz-micro-body">
@@ -134,15 +134,16 @@
             {{if .Editable}}
             <details class="pz-edit">
               <summary>Editar microciclo {{.Position}}</summary>
-              <form method="post" action="{{$.Base}}/blocks/microcycle" class="pz-form">{{if $.CSRF}}
+              <form method="post" action="{{$.Base}}/blocks/microcycle" class="pz-form" data-saved="Microciclo guardado">{{if $.CSRF}}
                 <input type="hidden" name="csrf_token" value="{{$.CSRF}}">{{end}}
                 <input type="hidden" name="block_id" value="{{$block.ID}}">
                 <input type="hidden" name="position" value="{{.Position}}">
                 <label class="field"><span>Etiqueta (opcional)</span><input type="text" name="label" value="{{.Label}}" maxlength="80"></label>
                 <div class="pz-pair">
                   <label class="field"><span>Series por ejercicio (±)</span><input type="number" name="sets_delta" value="{{.SetsValue}}" step="1" inputmode="numeric"></label>
-                  <label class="field"><span>RPE (±)</span><input type="number" name="effort_delta" value="{{.EffortValue}}" step="0.5" inputmode="decimal"></label>
+                  <label class="field"><span>Ajuste de RPE (±)</span><input type="number" name="effort_delta" value="{{.EffortValue}}" step="0.5" inputmode="decimal"></label>
                 </div>
+                <p class="muted">RPE es el esfuerzo de una serie, de 1 a 10. El ajuste suma o resta a las series y al RPE de la rutina en este microciclo.</p>
                 <fieldset class="pz-fieldset">
                   <legend>Rotación</legend>
                   <label class="pz-radio"><input type="radio" name="rotation_mode" value="block"{{if not .OwnRotation}} checked{{end}}> La del bloque</label>
@@ -161,7 +162,7 @@
 
   {{if .OffPlan}}
   <section id="pz-off-plan" class="pz-section" aria-labelledby="pz-off-title">
-    <h2 id="pz-off-title" class="section-label">Fuera del plan</h2>
+    <h2 id="pz-off-title">Fuera del plan</h2>
     {{range .OffPlanRows}}{{template "blocks-session" .}}{{end}}
   </section>
   {{end}}
@@ -176,7 +177,7 @@
 
   {{if $pz.Others}}
   <section class="pz-section" aria-labelledby="pz-others-title">
-    <h2 id="pz-others-title" class="section-label">{{if $pz.Single}}Los demás bloques{{else}}Otros bloques{{end}}</h2>
+    <h2 id="pz-others-title">{{if $pz.Single}}Los demás bloques{{else}}Otros bloques{{end}}</h2>
     <div class="list">{{range $pz.Others}}
       <a class="list-row" href="{{$.Base}}/blocks?bloque={{.ID}}"><span class="row-main"><strong>{{.Intent}}</strong><span class="muted">{{.StatusLabel}} · {{.AdvanceLabel}} · {{.MicrocycleCount}} microciclo{{if ne .MicrocycleCount 1}}s{{end}}{{if .GoalText}} · {{.GoalText}}{{end}}</span></span><span class="chev" aria-hidden="true">›</span></a>{{end}}
     </div>
@@ -190,17 +191,20 @@
   </details>
   {{end}}
 </main>
+<div id="toast" class="toast" role="status" aria-atomic="true"></div>
+{{template "confirm-dialog" .}}
+<script src="{{.Base}}/static/plan-pages.js" defer></script>
 {{template "page-foot" .}}
 </body>
 </html>
 {{end}}
 
 {{define "blocks-session"}}<div class="pz-session">
-  <a href="{{.Base}}/s/{{.Session.SessionID}}"><span class="num">{{.Session.Date}}</span> · {{if .Session.PlanName}}{{.Session.PlanName}}{{else}}Entreno libre{{end}}</a>
-  <form method="post" action="{{.Base}}/blocks/assign" class="pz-move">{{if .CSRF}}
+  <a href="{{.Base}}/s/{{.Session.SessionID}}"><span class="num">{{shortDate .Session.Date}}</span> · {{if .Session.PlanName}}{{.Session.PlanName}}{{else}}Entreno libre{{end}}</a>
+  <form method="post" action="{{.Base}}/blocks/assign" class="pz-move" data-saved="Sesión movida">{{if .CSRF}}
     <input type="hidden" name="csrf_token" value="{{.CSRF}}">{{end}}
     <input type="hidden" name="session_id" value="{{.Session.SessionID}}">
-    <select name="microcycle_id" aria-label="Mover la sesión del {{.Session.Date}}">{{range .Targets}}
+    <select name="microcycle_id" aria-label="Mover la sesión del {{shortDate .Session.Date}}">{{range .Targets}}
       <option value="{{.ID}}"{{if eq .ID $.Session.MicrocycleID}} selected{{end}}>{{.Label}}</option>{{end}}
       <option value="off_plan"{{if $.Session.OffPlan}} selected{{end}}>Fuera del plan</option>
     </select>
@@ -213,7 +217,7 @@
     <option value="{{.ID}}"{{if eq .ID $.Selected}} selected{{end}}>{{.Name}}</option>{{end}}
   </select></label>{{end}}
 
-{{define "blocks-form"}}<form method="post" action="{{.Base}}/blocks/save" class="pz-form">{{if .CSRF}}
+{{define "blocks-form"}}<form method="post" action="{{.Base}}/blocks/save" class="pz-form" data-saved="Bloque guardado">{{if .CSRF}}
   <input type="hidden" name="csrf_token" value="{{.CSRF}}">{{end}}
   {{with .Block}}<input type="hidden" name="block_id" value="{{.ID}}">{{end}}
   <label class="field"><span>Intención</span><input type="text" name="intent" value="{{with .Block}}{{.Intent}}{{end}}" maxlength="500" required></label>
@@ -237,5 +241,5 @@
     <legend>Rotación de rutinas (opcional)</legend>
     {{range .Slots}}{{template "blocks-slot" .}}{{end}}
   </fieldset>{{end}}
-  <button type="submit" class="btn primary">{{if .Block}}Guardar bloque{{else}}Crear bloque en borrador{{end}}</button>
+  <button type="submit" class="btn{{if .Primary}} primary{{end}}">{{if .Block}}Guardar bloque{{else}}Crear bloque en borrador{{end}}</button>
 </form>{{end}}

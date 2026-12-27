@@ -74,7 +74,8 @@ class Journey {
     const plain = ['/', '/?modo=entrenar', '/?modo=planificar', '/?modo=progreso', '/?modo=tu',
       '/plans', '/review', '/memory', '/blocks', '/meals', '/catalogue', '/landmarks', '/import',
       '/units/fix', '/sessions/past', '/coach/connectors'];
-    const seeded = [...plain, `/s/${s}`, `/body/${bodyId}`, '/progress/exercise?name=press+banca'];
+    const seeded = [...plain, `/s/${s}`, `/s/${s}?editar=1`, `/body/${bodyId}`, `/meals/${this.seed.meal}`,
+      '/progress/exercise?name=press+banca'];
     return [
       ...seeded.map((p) => ({ label: p, account: 'seeded', path: p })),
       ...plain.map((p) => ({ label: 'empty:' + p, account: 'empty', path: p })),
@@ -181,6 +182,11 @@ const trainRoute = { label: '/?modo=entrenar', account: 'seeded', path: '/?modo=
 const idleTrainRoute = { label: 'empty:/?modo=entrenar', account: 'empty', path: '/?modo=entrenar' };
 
 const STATES = {
+  // The same page as /meals, with the form for a food typed by hand.
+  async 'meal-by-hand'(j, page) {
+    await j.goto(page, { label: '/meals?mano=1', account: 'seeded', path: '/meals?mano=1' });
+    await page.getByLabel(/^Qué/).filter({ visible: true }).first().waitFor();
+  },
   async 'finish-dialog'(j, page) {
     await j.goto(page, trainRoute);
     await finishOpener(page).click();

@@ -322,7 +322,7 @@
       actions.className = 'actions';
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = 'ghost';
+      b.className = 'btn';
       b.textContent = action.label;
       b.addEventListener('click', () => { b.disabled = true; action.run(); });
       actions.appendChild(b);
@@ -388,6 +388,7 @@
       if (conversation && !restored) {
         restored = true;
         openConversation(conversation);
+        if (sessionStorage.getItem(PENDING_KEY) === String(conversation)) waitForReply();
       }
     }
   }
@@ -399,20 +400,98 @@
       .catch(() => { stateLabel.textContent = 'Sin conexión'; });
   }
 
+  // --- a reply in progress across navigations ---------------------------------
+  // The stream does not replay what a turn had already said, so a page that
+  // comes back in the middle of one would show only its end. It waits instead,
+  // and reads the whole reply from the stored conversation once it is there.
+  const PENDING_KEY = 'coach-pending'; // the conversation a reply is due in
+  const WAIT_STEP = 2500;
+  let away = null; // { id, tries, ended, timer }
+
+  function setPending(id) {
+    if (id) sessionStorage.setItem(PENDING_KEY, String(id));
+    else sessionStorage.removeItem(PENDING_KEY);
+  }
+
+  function paintAway() {
+    if (!away || log.querySelector('.coach-away')) return;
+    const p = document.createElement('p');
+    p.className = 'coach-note coach-away';
+    p.setAttribute('role', 'status');
+    p.textContent = 'El coach sigue respondiendo. La respuesta aparecerá aquí al terminar.';
+    log.appendChild(p);
+    scroll();
+  }
+
+  function waitForReply() {
+    if (away || !conversation) return;
+    away = { id: conversation, tries: 0, ended: false };
+    setPending(conversation);
+    setRunning(true);
+    paintAway();
+    away.timer = setTimeout(checkReply, WAIT_STEP);
+  }
+
+  function stopWaiting() {
+    if (!away) return;
+    clearTimeout(away.timer);
+    away = null;
+    setPending(0);
+    setRunning(false);
+    log.querySelectorAll('.coach-away').forEach((el) => el.remove());
+  }
+
+  function checkReply() {
+    const w = away;
+    if (!w) return;
+    const again = () => {
+      if (away !== w) return;
+      w.tries++;
+      // A turn that ended with nothing to store never shows up.
+      if (w.tries < (w.ended ? 4 : 120)) {
+        w.timer = setTimeout(checkReply, w.ended ? 700 : WAIT_STEP);
+        return;
+      }
+      stopWaiting();
+      runCard(null, 'No se ha podido recuperar la respuesta.', { label: 'Reintentar', run: () => openConversation(w.id) });
+    };
+    fetch(base + '/coach/conversations/' + w.id, { credentials: 'same-origin' })
+      .then((res) => res.json())
+      .then((data) => {
+        if (away !== w) return;
+        const messages = data.messages || [];
+        const last = messages[messages.length - 1];
+        if (!last || last.role === 'user') { again(); return; }
+        stopWaiting();
+        openConversation(w.id);
+      })
+      .catch(again);
+  }
+
+  // joined is true when an event belongs to a turn whose start was not seen.
+  function joined() {
+    if (turn) return false;
+    if (!conversation) { turn = startTurn('user'); return false; }
+    waitForReply();
+    return true;
+  }
+
   function openStream() {
     if (stream) return;
     stream = new EventSource(base + '/coach/stream');
     const data = (ev) => { try { return JSON.parse(ev.data); } catch (e) { return {}; } };
     stream.addEventListener('turn', (ev) => {
+      stopWaiting();
       endTurn();
       const d = data(ev);
       // A reaction can start the conversation of a new chat.
       if (d.conversation && !conversation) setConversation(d.conversation);
       turn = startTurn(d.origin);
       setRunning(true);
+      setPending(conversation);
     });
     stream.addEventListener('thinking', (ev) => {
-      if (!turn) turn = startTurn('user');
+      if (joined()) return;
       if (!turn.thinkStart) {
         turn.thinkStart = Date.now();
         turn.think.hidden = false;
@@ -423,7 +502,7 @@
       scroll();
     });
     stream.addEventListener('delta', (ev) => {
-      if (!turn) turn = startTurn('user');
+      if (joined()) return;
       closeThinking(turn);
       turn.text += data(ev).text || '';
       turn.live.textContent = 'Escribiendo…';
@@ -432,7 +511,10 @@
     });
     stream.addEventListener('tool', (ev) => {
       const d = data(ev);
-      if (!turn) turn = startTurn('user');
+      if (joined()) {
+        if (d.pending === true) document.dispatchEvent(new CustomEvent('coach:proposal'));
+        return;
+      }
       const key = d.call ? 'c' + d.call : 'n' + d.name + turn.list.children.length;
       let row = d.call ? turn.rows.get(key) : null;
       const w = words(d.name);
@@ -454,6 +536,14 @@
       scroll();
     });
     stream.addEventListener('done', (ev) => {
+      if (away) {
+        clearTimeout(away.timer);
+        away.ended = true;
+        away.tries = 0;
+        away.timer = setTimeout(checkReply, 700);
+        return;
+      }
+      setPending(0);
       const t = endTurn();
       setRunning(false);
       if (!t) return;
@@ -472,6 +562,8 @@
     stream.addEventListener('error', (ev) => {
       // A server event named "error" carries a code; a broken connection does not.
       if (!ev.data) return;
+      stopWaiting();
+      setPending(0);
       const t = endTurn();
       setRunning(false);
       failure(data(ev).code, t && t.el);
@@ -488,11 +580,13 @@
     scroll(true);
     const body = images.length ? { text: value, images } : { text: value };
     if (conversation) body.conversation = conversation;
+    setPending(conversation);
     return post('prompt', body).then(({ ok, data }) => {
       if (ok) {
         if (data.conversation) setConversation(data.conversation);
         return;
       }
+      setPending(0);
       if (data.error === 'not_found') {
         // The conversation went (deleted, or past 90 days): start a new one.
         newChat();
@@ -545,10 +639,11 @@
         heard = '';
         for (let i = 0; i < ev.results.length; i++) heard += ev.results[i][0].transcript;
         text.value = before + heard;
+        text.dispatchEvent(new Event('input', { bubbles: true }));
       };
       rec.onerror = (ev) => {
         if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') note('Sin permiso para usar el micrófono.', 'error');
-        else if (ev.error === 'no-speech') note('No te he oído. Toca 🎤 y habla.');
+        else if (ev.error === 'no-speech') note('No te he oído. Toca el micrófono y habla.');
         else if (ev.error === 'network') note('El dictado necesita conexión.', 'error');
       };
       rec.onend = () => {
@@ -620,7 +715,11 @@
     });
   }
 
-  stop.addEventListener('click', () => post('abort'));
+  stop.addEventListener('click', () => {
+    post('abort');
+    // A turn this page is only waiting for may already be over.
+    stopWaiting();
+  });
 
   // --- conversations ----------------------------------------------------------
   // Like ChatGPT: the drawer lists the person's conversations, newest first; a
@@ -685,12 +784,13 @@
             const me = mine(m.text || '');
             if (m.photos) {
               const small = document.createElement('small');
-              small.textContent = '📷 ' + m.photos + (m.photos === 1 ? ' foto (no se guarda)' : ' fotos (no se guardan)');
+              small.textContent = m.photos + (m.photos === 1 ? ' foto (no se guarda)' : ' fotos (no se guardan)');
               me.appendChild(small);
             }
           } else storedTurn(m);
         });
         showEmpty();
+        paintAway();
         scroll(true);
         post('open', { conversation: data.id });
       })
@@ -708,23 +808,63 @@
     return 'Anteriores';
   }
 
+  // renameForm turns a conversation's actions into a labelled field.
+  function renameForm(bar, c) {
+    const box = document.createElement('form');
+    box.className = 'conv-rename';
+    box.noValidate = true;
+    const label = document.createElement('label');
+    label.className = 'field';
+    const caption = document.createElement('span');
+    caption.textContent = 'Nuevo nombre';
+    const input = document.createElement('input');
+    input.name = 'title';
+    input.maxLength = 80;
+    input.value = c.title;
+    input.autocomplete = 'off';
+    const error = document.createElement('span');
+    error.className = 'field-error';
+    error.id = 'conv-rename-error';
+    error.setAttribute('role', 'alert');
+    error.hidden = true;
+    label.append(caption, input);
+    const save = document.createElement('button');
+    save.type = 'submit'; save.className = 'btn mini'; save.textContent = 'Guardar';
+    const cancel = document.createElement('button');
+    cancel.type = 'button'; cancel.className = 'btn mini'; cancel.textContent = 'Cancelar';
+    cancel.addEventListener('click', loadConversations);
+    const fail = (message) => {
+      error.textContent = message;
+      error.hidden = false;
+      input.setAttribute('aria-invalid', 'true');
+      input.setAttribute('aria-describedby', error.id);
+      input.focus();
+    };
+    box.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      const title = input.value.trim();
+      if (!title) return fail('Escribe un nombre.');
+      post('conversations/' + c.id + '/rename', { title }).then(({ ok, data }) => {
+        if (!ok) return fail(data.error === 'bad_request' ? 'Ese nombre no vale (1 a 80 caracteres).' : 'No se ha podido cambiar el nombre. Inténtalo de nuevo.');
+        loadConversations();
+      }).catch(() => fail('No se ha podido cambiar el nombre. Inténtalo de nuevo.'));
+    });
+    box.append(label, error, save, cancel);
+    bar.replaceWith(box);
+    input.focus();
+    input.select();
+  }
+
   function rowActions(row, c) {
     const open = row.nextElementSibling;
-    if (open && open.classList.contains('conv-actions')) { open.remove(); return; }
+    if (open && (open.classList.contains('conv-actions') || open.classList.contains('conv-rename'))) { open.remove(); return; }
     const bar = document.createElement('div');
     bar.className = 'conv-actions';
     const rename = document.createElement('button');
-    rename.type = 'button'; rename.className = 'ghost'; rename.textContent = 'Renombrar';
-    rename.addEventListener('click', () => {
-      const title = window.prompt('Nuevo nombre', c.title);
-      if (!title || !title.trim()) return;
-      post('conversations/' + c.id + '/rename', { title: title.trim() }).then(({ ok, data }) => {
-        if (!ok) return note(data.error === 'bad_request' ? 'Ese nombre no vale (1 a 80 caracteres).' : 'No se pudo renombrar.', 'error');
-        loadConversations();
-      });
-    });
+    rename.type = 'button'; rename.className = 'btn mini'; rename.textContent = 'Renombrar';
+    rename.addEventListener('click', () => renameForm(bar, c));
     const del = document.createElement('button');
-    del.type = 'button'; del.className = 'ghost danger-text'; del.textContent = 'Borrar';
+    del.type = 'button'; del.className = 'btn mini risky'; del.textContent = 'Borrar';
     del.addEventListener('click', async () => {
       if (!await window.appConfirm('¿Borrar «' + c.title + '»?')) return;
       post('conversations/' + c.id + '/delete').then(({ ok }) => {
@@ -738,8 +878,9 @@
 
   function loadConversations() {
     if (!connected) { convList.replaceChildren(); deleteAll.hidden = true; return Promise.resolve(); }
+    if (!convList.querySelector('.conv-row')) convList.replaceChildren(listNote('Cargando conversaciones…'));
     return fetch(base + '/coach/conversations', { credentials: 'same-origin' })
-      .then((res) => res.json())
+      .then((res) => { if (!res.ok) throw new Error(String(res.status)); return res.json(); })
       .then((data) => {
         const list = data.conversations || [];
         deleteAll.hidden = list.length === 0;
@@ -773,9 +914,30 @@
           row.append(openBtn, more);
           nodes.push(row);
         });
+        if (!nodes.length) nodes.push(listNote('Aún no hay conversaciones. Escribe al coach y aparecerán aquí.'));
         convList.replaceChildren(...nodes);
       })
-      .catch(() => {});
+      .catch(() => {
+        const box = document.createElement('div');
+        box.className = 'retry-box';
+        box.setAttribute('role', 'alert');
+        const span = document.createElement('span');
+        span.textContent = 'No se han podido cargar las conversaciones.';
+        const retry = document.createElement('button');
+        retry.type = 'button';
+        retry.className = 'btn';
+        retry.textContent = 'Reintentar';
+        retry.addEventListener('click', loadConversations);
+        box.append(span, retry);
+        convList.replaceChildren(box);
+      });
+  }
+
+  function listNote(message) {
+    const p = document.createElement('p');
+    p.className = 'muted';
+    p.textContent = message;
+    return p;
   }
 
   document.addEventListener('drawer:open', loadConversations);

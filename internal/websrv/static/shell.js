@@ -50,7 +50,7 @@
   function setReview(count) {
     const link = $('review-link');
     if (link) {
-      link.textContent = '✅ Revisar' + (count ? ' (' + count + ')' : '');
+      link.textContent = 'Revisar' + (count ? ' (' + count + ')' : '');
       link.classList.toggle('attention', count > 0);
     }
     // Planificar's Revisión chip.
