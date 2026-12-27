@@ -117,6 +117,21 @@ func TestStylesheetColoursComeFromTokens(t *testing.T) {
 	if found := regexp.MustCompile(`:[^;{}]*(#[0-9a-fA-F]{3,8}\b|rgba?\()`).FindAllString(rest, 5); found != nil {
 		t.Errorf("colours outside the tokens layer: %q", found)
 	}
+	for _, name := range []string{"static/pages-plan.css", "static/pages-data.css"} {
+		sheet, err := os.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if found := regexp.MustCompile(`:[^;{}]*(#[0-9a-fA-F]{3,8}\b|rgba?\()`).FindAllString(string(sheet), 5); found != nil {
+			t.Errorf("%s: colours outside the tokens layer: %q", name, found)
+		}
+		if !strings.Contains(string(sheet), "@layer legacy {") {
+			t.Errorf("%s: its rules are not in the legacy layer", name)
+		}
+	}
+	if strings.Contains(css, "@layer legacy {") {
+		t.Error("app.css still holds page rules")
+	}
 }
 
 // The entry sheet is a modal dialog like the finish one, opened by a button.

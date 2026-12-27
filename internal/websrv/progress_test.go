@@ -87,7 +87,7 @@ func TestProgressHistoryShowsTheWeekAndTheSessions(t *testing.T) {
 		"2 sesiones", "1.400 kg",
 		"Agosto", "Julio",
 		"Día A", "Entreno libre",
-		`href="` + base + `/s/` + strconv.FormatInt(planned.ID, 10) + `" data-panel`,
+		`href="` + base + `/s/` + strconv.FormatInt(planned.ID, 10) + `"`,
 		"lun 3 ago",
 	} {
 		if !strings.Contains(body, want) {
@@ -102,7 +102,7 @@ func TestProgressExercisesShowBestE1RMAndBestSet(t *testing.T) {
 	body := getFragment(t, h, base+"/progress").Body.String()
 	// Epley: 85x5 is 99.2 kg, above 82.5x6 (99) and 80x6 (96).
 	for _, want := range []string{
-		`href="` + base + `/progress/exercise?name=press%20banca" data-panel`,
+		`href="` + base + `/progress/exercise?name=press%20banca"`,
 		"press banca", "pecho", "99.2", "85 × 5", "<polyline",
 		// The volume by muscle group the history page used to show.
 		`aria-label="Volumen por grupo muscular"`,
@@ -187,9 +187,9 @@ func TestYouGathersSettingsCoachAndData(t *testing.T) {
 	}
 	body := get(t, h, base+"/?modo=tu").Body.String()
 	for _, want := range []string{
-		"Perfil", "Memoria del coach", `href="` + base + `/memory" data-panel`,
+		"Perfil", "Memoria del coach", `href="` + base + `/memory"`,
 		"Descanso por defecto", `data-rest-value>2:30<`,
-		`href="` + base + `/import" data-panel`, "Importar (Hevy, Strong)",
+		`href="` + base + `/import"`, "Importar (Hevy, Strong)",
 		`href="` + base + `/export.db" download`,
 	} {
 		if !strings.Contains(body, want) {

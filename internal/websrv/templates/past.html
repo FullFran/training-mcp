@@ -1,22 +1,11 @@
 {{define "past.html"}}<!doctype html>
 <html lang="es">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Añadir sesión pasada</title>
-<meta name="theme-color" content="#0A0A0C">
-<link rel="manifest" href="{{.Base}}/manifest.webmanifest">
-<link rel="icon" href="{{.Base}}/static/icon-192.png">
-<link rel="stylesheet" href="{{.Base}}/static/app.css">
-</head>
+{{template "head" .}}
 <body data-base="{{.Base}}">
 
-<header class="bar back-only">
-  <div><strong>Añadir sesión pasada</strong></div>
-  <a class="ghost" href="{{.Base}}/?modo=progreso">Progreso</a>
-</header>
+{{template "page-head" .}}
 
-<main>
+<main id="contenido" tabindex="-1">
   {{if .Error}}<p class="alert" role="alert">{{.Error}}</p>{{end}}
   <form class="card past-session" method="post" action="{{.Base}}/sessions/past" autocomplete="off">{{if .CSRF}}
     <input type="hidden" name="csrf_token" value="{{.CSRF}}">{{end}}
@@ -36,6 +25,7 @@
     <button type="submit" class="primary wide">Crear y añadir series</button>
   </form>
 </main>
+{{template "page-foot" .}}
 </body>
 </html>
 {{end}}

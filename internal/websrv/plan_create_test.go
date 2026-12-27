@@ -52,10 +52,6 @@ func TestCreatingARoutineLandsOnItsEditor(t *testing.T) {
 				t.Fatalf("existing routines come before the name field:\n%s", body)
 			}
 
-			if shell := get(t, h, base+"/static/shell.js").Body.String(); !strings.Contains(shell, "doc.querySelector('[autofocus]')") {
-				t.Fatal("panels do not focus the autofocus field")
-			}
-
 			created := post(t, h, base+"/plans/create", url.Values{"name": {"Empuje A"}}, false)
 			loc := created.Header().Get("Location")
 			if created.Code != http.StatusSeeOther || !strings.HasPrefix(loc, base+"/plans?rutina=") {

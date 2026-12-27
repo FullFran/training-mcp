@@ -25,11 +25,11 @@
     <p class="week-sum">Esta semana: <span class="num">{{.WeekSessions}} sesi{{if eq .WeekSessions 1}}ón{{else}}ones{{end}}</span>{{if .WeekKG}} · <span class="num">{{wkilos .WeekKG}} {{unit}}</span>{{end}}</p>
   </div>
   {{if .Body.Weeks}}{{template "body-weeks" .Body}}{{end}}
-  <a class="list-row" href="{{$.Base}}/sessions/past" data-panel data-title="Añadir sesión pasada"><span class="row-main"><strong>Añadir sesión pasada</strong><span class="muted">Un entreno que no registraste ese día</span></span><span class="chev" aria-hidden="true">›</span></a>
+  <a class="list-row" href="{{$.Base}}/sessions/past"><span class="row-main"><strong>Añadir sesión pasada</strong><span class="muted">Un entreno que no registraste ese día</span></span><span class="chev" aria-hidden="true">›</span></a>
   {{range .Months}}
   <h2 class="section-label">{{.Name}}</h2>
   <nav class="list" aria-label="{{.Name}}">{{range .Sessions}}
-    <a class="list-row" href="{{$.Base}}/s/{{.ID}}" data-panel data-title="{{.Day}}"><span class="row-main"><strong>{{if .PlanName}}{{.PlanName}}{{else}}Entreno libre{{end}}</strong><span class="muted num">{{.Day}} · {{.SetCount}} serie{{if ne .SetCount 1}}s{{end}}{{if .KG}} · {{wkilos .KG}} {{unit}}{{end}}</span></span><span class="row-end num muted">SI {{num .TotalSI}}</span></a>{{end}}
+    <a class="list-row" href="{{$.Base}}/s/{{.ID}}"><span class="row-main"><strong>{{if .PlanName}}{{.PlanName}}{{else}}Entreno libre{{end}}</strong><span class="muted num">{{.Day}} · {{.SetCount}} serie{{if ne .SetCount 1}}s{{end}}{{if .KG}} · {{wkilos .KG}} {{unit}}{{end}}</span></span><span class="row-end num muted">SI {{num .TotalSI}}</span></a>{{end}}
   </nav>
   {{end}}
 </div>
@@ -37,7 +37,7 @@
 <div id="pg-exercises" class="pg-pane" role="tabpanel" aria-labelledby="pg-tab-exercises" hidden>
   {{if .Exercises}}
   <nav class="list" aria-label="Ejercicios">{{range .Exercises}}
-    <a class="list-row ex-row" href="{{$.Base}}/progress/exercise?name={{.Name}}" data-panel data-title="{{.Name}}">
+    <a class="list-row ex-row" href="{{$.Base}}/progress/exercise?name={{.Name}}">
       <span class="row-main"><strong>{{.Name}}</strong><span class="muted num">{{if .Group}}{{.Group}} · {{end}}<span class="best">mejor {{wt .BestWeight}} × {{.BestReps}}</span></span></span>
       <svg class="spark" viewBox="0 0 300 80" preserveAspectRatio="none" aria-hidden="true"><polyline points="{{.Trend}}"/></svg>
       <span class="ex-1rm"><strong class="num">{{wt .Best1RM}}</strong><span class="muted">e1RM{{if .Delta}} <span class="delta{{if gt .Delta 0.0}} up{{end}}">{{if gt .Delta 0.0}}+{{end}}{{wt .Delta}}</span>{{end}}</span></span>
@@ -160,24 +160,13 @@
      fatigue between sets last time, and every session's sets. */}}
 {{define "exercise.html"}}<!doctype html>
 <html lang="es">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>{{.Exercise.Exercise}}</title>
-<meta name="theme-color" content="#0A0A0C">
-<link rel="manifest" href="{{.Base}}/manifest.webmanifest">
-<link rel="icon" href="{{.Base}}/static/icon-192.png">
-<link rel="stylesheet" href="{{.Base}}/static/app.css">
-</head>
+{{template "head" .}}
 <body data-base="{{.Base}}" class="pushed">
 
-<header class="bar back-only">
-  <a class="ghost" href="{{.Base}}/?modo=progreso">‹ Progreso</a>
-</header>
+{{template "page-head" .}}
 
 {{with .Exercise}}
-<main class="screen ex-detail">
-  <header class="screen-head"><h1>{{.Exercise}}</h1>{{if .MuscleGroup}}<span class="date-chip">{{.MuscleGroup}}</span>{{end}}</header>
+<main id="contenido" class="screen ex-detail" tabindex="-1">
 
   <section class="chart-card" aria-label="e1RM por sesión">
     <div class="chart-head">
@@ -204,6 +193,7 @@
   </ol>
 </main>
 {{end}}
+{{template "page-foot" .}}
 </body>
 </html>
 {{end}}

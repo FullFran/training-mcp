@@ -1,26 +1,11 @@
 {{define "review.html"}}<!doctype html>
 <html lang="es">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Revisar</title>
-<meta name="theme-color" content="#0A0A0C">
-<link rel="manifest" href="{{.Base}}/manifest.webmanifest">
-<link rel="icon" href="{{.Base}}/static/icon-192.png">
-<link rel="stylesheet" href="{{.Base}}/static/app.css">
-{{if .CSRF}}<meta name="csrf-token" content="{{.CSRF}}">
-{{end}}</head>
+{{template "head" .}}
 <body data-base="{{.Base}}">
 
-<header class="bar">
-  <div><strong>Revisar</strong></div>
-  <div class="bar-actions">
-    <a class="ghost" href="{{.Base}}/memory">Memoria</a>
-    <a class="ghost" href="{{.Base}}/">Hoy</a>
-  </div>
-</header>
+{{template "page-head" .}}
 
-<main class="review">
+<main id="contenido" class="review" tabindex="-1">
   {{if .Error}}<p class="alert" role="alert">{{.Error}}</p>{{end}}
 
   <section class="card approval" aria-label="Modo de aprobación">
@@ -100,7 +85,9 @@
     {{end}}
   </ul>
   {{end}}
+  <a class="list-row card-row" href="{{.Base}}/memory"><span class="row-main"><strong>Memoria del coach</strong></span><span class="chev" aria-hidden="true">›</span></a>
 </main>
+{{template "page-foot" .}}
 </body>
 </html>
 {{end}}

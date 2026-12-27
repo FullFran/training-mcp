@@ -36,15 +36,15 @@ func TestHomeIsTheChatWithPanelButtons(t *testing.T) {
 	nav := section(t, body, `class="panel-links"`, "</nav>")
 	for _, want := range []string{
 		`href="` + base + `/?modo=progreso" data-mode-go="progress">📅 Historial`,
-		`href="` + base + `/plans" data-panel`,
-		`href="` + base + `/review" data-panel`,
+		`href="` + base + `/plans"`,
+		`href="` + base + `/review"`,
 		`href="` + base + `/?modo=progreso" data-mode-go="progress">📈 Progreso`,
 	} {
 		if !strings.Contains(nav, want) {
 			t.Fatalf("panel buttons lack %s: %s", want, nav)
 		}
 	}
-	for _, want := range []string{`id="coach-log"`, `id="panel-sheet"`, `id="panel-back"`, base + "/static/shell.js"} {
+	for _, want := range []string{`id="coach-log"`, base + "/static/shell.js"} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("home lacks %s", want)
 		}
@@ -253,7 +253,7 @@ func TestHomeIsAChatGPTStyleShell(t *testing.T) {
 	if bar := section(t, body, `class="bar chat-bar"`, "</header>"); !strings.Contains(bar, `id="menu-open"`) || !strings.Contains(bar, `aria-controls="drawer"`) {
 		t.Fatalf("top bar has no menu button: %s", bar)
 	}
-	drawer := section(t, body, `id="drawer"`, "</aside>")
+	drawer := section(t, body, `id="drawer"`, "</dialog>")
 	for _, want := range []string{`class="panel-links"`, `id="review-link"`, `id="coach-state"`, `id="coach-autosend"`, `id="coach-disconnect"`} {
 		if !strings.Contains(drawer, want) {
 			t.Fatalf("drawer lacks %s: %s", want, drawer)
@@ -325,7 +325,7 @@ func TestHomeHasTheConversationList(t *testing.T) {
 	if bar := section(t, body, `class="bar chat-bar"`, "</header>"); !strings.Contains(bar, `id="chat-new"`) {
 		t.Fatalf("no new chat in the top bar: %s", bar)
 	}
-	drawer := section(t, body, `id="drawer"`, "</aside>")
+	drawer := section(t, body, `id="drawer"`, "</dialog>")
 	for _, want := range []string{`id="drawer-new"`, `id="conversations"`, `id="conv-delete-all"`, "90 días"} {
 		if !strings.Contains(drawer, want) {
 			t.Fatalf("drawer lacks %s: %s", want, drawer)

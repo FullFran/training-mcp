@@ -169,7 +169,7 @@ func TestImportRefusesWhatItCannotRead(t *testing.T) {
 // Tú links the import panel, as the history page did before it moved.
 func TestYouLinksTheImportPanel(t *testing.T) {
 	world := newWebWorld(t)
-	if body := get(t, world.owner, base+"/?modo=tu").Body.String(); !strings.Contains(body, `href="`+base+`/import" data-panel`) {
+	if body := get(t, world.owner, base+"/?modo=tu").Body.String(); !strings.Contains(body, `href="`+base+`/import"`) {
 		t.Fatalf("Tú:\n%s", body)
 	}
 }

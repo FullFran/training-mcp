@@ -1,25 +1,11 @@
 {{define "connectors.html"}}<!doctype html>
 <html lang="es">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Conectores</title>
-<meta name="theme-color" content="#0A0A0C">
-<link rel="icon" href="{{.Base}}/static/icon-192.png">
-<link rel="stylesheet" href="{{.Base}}/static/app.css">
-<link rel="stylesheet" href="{{.Base}}/static/connectors.css">
-{{if .CSRF}}<meta name="csrf-token" content="{{.CSRF}}">
-{{end}}</head>
+{{template "head" .}}
 <body data-base="{{.Base}}">
 
-<header class="bar">
-  <div><strong>Conectores</strong></div>
-  <div class="bar-actions">
-    <a class="ghost" href="{{.Base}}/">← Chat</a>
-  </div>
-</header>
+{{template "page-head" .}}
 
-<main class="connectors">
+<main id="contenido" class="connectors" tabindex="-1">
   <p class="muted">Conecta tus propios servidores MCP remotos (Notion u otros) y el coach podrá usar sus herramientas. Cada llamada a una herramienta de un conector te pide permiso antes de ejecutarse.</p>
   <p id="cx-flash" class="alert" role="status" hidden></p>
 
@@ -57,5 +43,6 @@
 </main>
 {{template "confirm-dialog" .}}
 <script src="{{.Base}}/static/connectors.js" defer></script>
+{{template "page-foot" .}}
 </body>
 </html>{{end}}

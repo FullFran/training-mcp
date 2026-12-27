@@ -13,8 +13,11 @@
   const QUERY = { train: 'entrenar', plan: 'planificar', progress: 'progreso', you: 'tu' };
   const MODES = { entrenar: 'train', planificar: 'plan', progreso: 'progress', tu: 'you' };
 
-  // Each screen has its own page title; index.html renders the same ones.
+  // Each screen has its own page title; shell.go renders the same ones.
   const TITLES = { home: 'Entrenar', train: 'Entreno en curso', plan: 'Planificar', progress: 'Progreso', you: 'Tú' };
+
+  // The id of each screen's main landmark, where the skip link lands.
+  const MAINS = { plan: 'chat' };
 
   const fromURL = () => MODES[new URLSearchParams(window.location.search).get('modo')] || 'home';
   const urlFor = (mode) => base + '/' + (QUERY[mode] ? '?modo=' + QUERY[mode] : '');
@@ -35,6 +38,8 @@
     if (mode !== 'train' && entrySheet && entrySheet.open) entrySheet.close();
     // The workout belongs to Entrenar's tab.
     const tab = mode === 'train' ? 'home' : mode;
+    const skip = $('skip-link');
+    if (skip) skip.setAttribute('href', '#' + (MAINS[mode] || mode));
     document.querySelectorAll('#tabs [data-tab]').forEach((a) => {
       if (a.dataset.tab === tab) a.setAttribute('aria-current', 'page');
       else a.removeAttribute('aria-current');
@@ -286,8 +291,6 @@
 
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return;
-    // shell.js closes the drawer or a panel first.
-    if (!$('panel-sheet').hidden) return;
     // An open <dialog> closes itself on Escape.
     if (!finishing && !document.querySelector('dialog[open]')) closeCoach();
   });

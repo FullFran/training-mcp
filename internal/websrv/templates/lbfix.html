@@ -4,23 +4,12 @@
      can be undone. Weights here are the stored kg, before and after. */}}
 {{define "lbfix.html"}}<!doctype html>
 <html lang="es">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Corregir pesos en lb</title>
-<meta name="theme-color" content="#0A0A0C">
-<link rel="manifest" href="{{.Base}}/manifest.webmanifest">
-<link rel="icon" href="{{.Base}}/static/icon-192.png">
-<link rel="stylesheet" href="{{.Base}}/static/app.css">
-</head>
+{{template "head" .}}
 <body data-base="{{.Base}}">
 
-<header class="bar back-only">
-  <div><strong>Corregir pesos en lb</strong></div>
-  <a class="ghost" href="{{.Base}}/?modo=tu">Tú</a>
-</header>
+{{template "page-head" .}}
 
-<main class="lbfix">
+<main id="contenido" class="lbfix" tabindex="-1">
   {{if .Error}}<p class="alert" role="alert">{{.Error}}</p>{{end}}
   {{with .LbFix}}
   {{if .Done}}
@@ -65,6 +54,7 @@
   {{end}}
   {{end}}
 </main>
+{{template "page-foot" .}}
 </body>
 </html>
 {{end}}

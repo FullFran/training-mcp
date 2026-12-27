@@ -21,24 +21,15 @@
 
 {{define "meal-approximate"}}<label class="measure-check"><input type="checkbox" name="approximate" value="1"{{if .}} checked{{end}}> Es aproximado</label>{{end}}
 
-{{define "meal-head"}}
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Comidas</title>
-<meta name="theme-color" content="#0A0A0C">
-<link rel="manifest" href="{{.Base}}/manifest.webmanifest">
-<link rel="icon" href="{{.Base}}/static/icon-192.png">
-<link rel="stylesheet" href="{{.Base}}/static/app.css">{{end}}
 
 {{/* Comidas, opened from Tú: a day's meals, its totals, and the form to add. */}}
 {{define "meals.html"}}<!doctype html>
 <html lang="es">
-<head>{{template "meal-head" .}}</head>
+{{template "head" .}}
 <body data-base="{{.Base}}" class="pushed">
-<header class="bar back-only"><a class="ghost" href="{{.Base}}/?modo=tu">‹ Tú</a></header>
+{{template "page-head" .}}
 {{with .Meals}}
-<main class="screen">
-  <header class="screen-head"><h1>Comidas</h1><span class="date-chip">{{.Date}}</span></header>
+<main id="contenido" class="screen" tabindex="-1">
   {{if .Error}}<p class="alert" role="alert">{{.Error}}</p>{{end}}
   <nav class="meal-days" aria-label="Día">
     <a class="ghost" href="{{$.Base}}/meals?fecha={{.Prev}}">‹ Anterior</a>
@@ -117,19 +108,18 @@
   </form>
 </main>
 {{end}}
+{{template "page-foot" .}}
 </body>
 </html>{{end}}
 
 {{/* One meal, from its card in Comidas. */}}
 {{define "meal.html"}}<!doctype html>
 <html lang="es">
-<head>{{template "meal-head" .}}</head>
+{{template "head" .}}
 <body data-base="{{.Base}}" class="pushed">
+{{template "page-head" .}}
 {{with .Meal}}
-<header class="bar back-only"><a class="ghost" href="{{$.Base}}/?modo=tu">‹ Tú</a></header>
-<main class="screen">
-  <header class="screen-head"><h1>Corregir</h1><span class="date-chip">{{.Day}}</span></header>
-  <nav class="meal-days" aria-label="Volver"><a class="ghost" href="{{$.Base}}/meals?fecha={{.Day}}">‹ Comidas del día</a></nav>
+<main id="contenido" class="screen" tabindex="-1">
   {{if .Error}}<p class="alert" role="alert">{{.Error}}</p>{{end}}
   {{$id := .ID}}{{range .Items}}
   <section class="card body-form" aria-label="{{.Name}}">
@@ -171,5 +161,6 @@
   </form>
 </main>
 {{end}}
+{{template "page-foot" .}}
 </body>
 </html>{{end}}

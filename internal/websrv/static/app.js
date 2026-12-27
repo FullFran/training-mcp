@@ -48,6 +48,31 @@
   // A write that hangs on gym wifi must end in an error, not in silence.
   if (window.htmx) window.htmx.config.timeout = 15000;
 
+  // --- one key per set -------------------------------------------------------
+  // A response can be lost after the server stored the set, so each set is sent
+  // with a key that every retry repeats; the server stores a key once. A row's
+  // form logs one set; the entry sheet serves any, so its keys go by exercise.
+  const setKeys = new WeakMap();
+  function newKey() {
+    if (window.crypto.randomUUID) return window.crypto.randomUUID();
+    // randomUUID needs a secure context; getRandomValues does not.
+    return Array.from(window.crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+  }
+  function setKeyFor(setForm) {
+    let keys = setKeys.get(setForm);
+    if (!keys) setKeys.set(setForm, keys = new Map());
+    const field = setForm.querySelector('input[name="exercise"]');
+    const name = field ? field.value.trim().toLowerCase() : '';
+    if (!keys.has(name)) keys.set(name, newKey());
+    return keys.get(name);
+  }
+  document.body.addEventListener('htmx:configRequest', (event) => {
+    const d = event.detail;
+    if (d.verb === 'get' || !isSetLog(d)) return;
+    const setForm = d.elt.closest('form');
+    if (setForm) d.headers['Idempotency-Key'] = setKeyFor(setForm);
+  });
+
   // Only one set is in flight at a time: a second response would swap into a
   // panel that is already gone, and a second tap would log the set twice.
   let saving = false;
@@ -61,7 +86,13 @@
         return;
       }
       saving = true;
-      event.detail.xhr.addEventListener('loadend', () => { saving = false; });
+      const xhr = event.detail.xhr;
+      const sent = event.detail.elt.closest('form');
+      xhr.addEventListener('loadend', () => {
+        saving = false;
+        // Confirmed saved: the next post from this form is another set.
+        if (sent && xhr.status >= 200 && xhr.status < 300) setKeys.delete(sent);
+      });
     }
     const form = event.detail.elt.closest('form');
     if (form) form.querySelectorAll('.retry-box').forEach((el) => el.remove());
@@ -141,6 +172,8 @@
   }
   const sheetOpener = document.getElementById('wk-open');
   if (sheetOpener) sheetOpener.addEventListener('click', openSheet);
+  // A retry found its set stored with other values: show the panel's message.
+  document.body.addEventListener('set-already-saved', closeSheet);
 
   // Steppers of the set rows: plate jumps for weight, one for reps.
   document.addEventListener('click', (event) => {
@@ -691,6 +724,12 @@
 
   document.body.addEventListener('htmx:afterSwap', (event) => {
     if (event.target.id !== 'panel') return;
+    // A panel refreshed by anything else shows what is stored, so a failed
+    // attempt of the entry sheet is over: what it sends next is a new set.
+    if (!saving && form) {
+      setKeys.delete(form);
+      form.querySelectorAll('.retry-box').forEach((el) => el.remove());
+    }
     syncRepeat();
     paintNext();
     prefill();

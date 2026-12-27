@@ -343,7 +343,7 @@ func TestPlanificarIsTheChatWithPanels(t *testing.T) {
 			t.Fatalf("planning bar lacks %s: %s", want, bar)
 		}
 	}
-	if !strings.Contains(section(t, body, `id="drawer"`, "</aside>"), `class="panel-links"`) {
+	if !strings.Contains(section(t, body, `id="drawer"`, "</dialog>"), `class="panel-links"`) {
 		t.Fatal("no panels in the drawer")
 	}
 }

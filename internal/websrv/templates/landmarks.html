@@ -3,23 +3,12 @@
      (MRV). The volume advice in Progreso never pushes past them. */}}
 {{define "landmarks.html"}}<!doctype html>
 <html lang="es">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Límites de volumen</title>
-<meta name="theme-color" content="#0A0A0C">
-<link rel="manifest" href="{{.Base}}/manifest.webmanifest">
-<link rel="icon" href="{{.Base}}/static/icon-192.png">
-<link rel="stylesheet" href="{{.Base}}/static/app.css">
-</head>
+{{template "head" .}}
 <body data-base="{{.Base}}">
 
-<header class="bar back-only">
-  <div><strong>Límites de volumen</strong></div>
-  <a class="ghost" href="{{.Base}}/?modo=tu">Tú</a>
-</header>
+{{template "page-head" .}}
 
-<main class="landmarks">
+<main id="contenido" class="landmarks" tabindex="-1">
   {{if .Error}}<p class="alert" role="alert">{{.Error}}</p>{{end}}
   <p class="muted">Series por semana. <strong>MEV</strong>: por debajo, el músculo deja de crecer. <strong>MRV</strong>: por encima, la fatiga supera a la recuperación. La recomendación de la semana que viene nunca los cruza. Déjalo vacío si no lo sabes.</p>
   <ul class="list">{{range .Landmarks}}
@@ -33,6 +22,7 @@
     </form></li>{{end}}
   </ul>
 </main>
+{{template "page-foot" .}}
 </body>
 </html>
 {{end}}

@@ -1243,7 +1243,7 @@ func TestProgressBarsDoNotInheritTheTopBar(t *testing.T) {
 	if strings.Contains(body, `<span class="bar">`) || !strings.Contains(body, `class="vbar" role="img" aria-label="pecho: `) {
 		t.Fatalf("volume bar markup:\n%s", body)
 	}
-	css, err := os.ReadFile("static/app.css")
+	css, err := os.ReadFile("static/pages-data.css")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -4,24 +4,12 @@
      suggests a length, a deload or a score. */}}
 {{define "blocks.html"}}<!doctype html>
 <html lang="es">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Bloques</title>
-<meta name="theme-color" content="#0A0A0C">
-<link rel="manifest" href="{{.Base}}/manifest.webmanifest">
-<link rel="icon" href="{{.Base}}/static/icon-192.png">
-<link rel="stylesheet" href="{{.Base}}/static/app.css">
-{{if .CSRF}}<meta name="csrf-token" content="{{.CSRF}}">
-{{end}}</head>
+{{template "head" .}}
 <body data-base="{{.Base}}">
 
-<header class="bar back-only">
-  <div><strong>Bloques</strong></div>
-  {{if .Periodization.Single}}<a class="ghost" href="{{.Base}}/blocks">Todos los bloques</a>{{else}}<a class="ghost" href="{{.Base}}/?modo=planificar">Planificar</a>{{end}}
-</header>
+{{template "page-head" .}}
 
-<main class="periodization">
+<main id="contenido" class="periodization" tabindex="-1">
   {{if .Error}}<p class="alert" role="alert">{{.Error}}</p>{{end}}
   {{$pz := .Periodization}}
 
@@ -202,6 +190,7 @@
   </details>
   {{end}}
 </main>
+{{template "page-foot" .}}
 </body>
 </html>
 {{end}}

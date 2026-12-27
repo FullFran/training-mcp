@@ -1,6 +1,4 @@
-// Chat-first home. Panels (history, plans, review, progress) open over the chat
-// in a frame and close back to it, so the conversation and its stream are never
-// reloaded. Cards in the chat come from the server: a logged set, the plan of
+// Chat-first home: the menu, the entry sheet's backdrop and the cards. Cards in the chat come from the server: a logged set, the plan of
 // the day, proposals waiting for an answer. Nothing here needs the model.
 (function () {
   'use strict';
@@ -9,10 +7,7 @@
   const $ = (id) => document.getElementById(id);
   const log = $('coach-log');
   const cards = $('chat-cards');
-  const sheet = $('panel-sheet');
-  const frame = $('panel-frame');
-  const title = $('panel-title');
-  if (!log || !cards || !sheet || !frame) return;
+  if (!log || !cards) return;
 
   const csrfMeta = document.querySelector('meta[name="csrf-token"]');
   const csrf = csrfMeta ? csrfMeta.content : '';
@@ -92,22 +87,31 @@
   }
 
   // --- drawer ---------------------------------------------------------------
-  // The menu: panels and the account. It closes on the scrim, Escape, or when
-  // a panel opens from it.
+  // The menu: conversations, the account and shortcuts. A modal dialog: the
+  // browser moves focus into it, keeps the page behind inert, closes it on
+  // Escape and gives focus back to its button.
   const drawer = $('drawer');
-  const scrim = $('drawer-scrim');
   const menu = $('menu-open');
   function setDrawer(open) {
-    if (!drawer) return;
-    drawer.hidden = !open;
-    if (scrim) scrim.hidden = !open;
+    if (!drawer || drawer.open === open) return;
+    if (open) drawer.showModal();
+    else drawer.close();
     if (menu) menu.setAttribute('aria-expanded', String(open));
     if (open) document.dispatchEvent(new CustomEvent('drawer:open'));
   }
   // The coach closes the drawer after a conversation is picked.
   document.addEventListener('drawer:close', () => setDrawer(false));
-  if (menu) menu.addEventListener('click', () => setDrawer(drawer.hidden));
-  if (scrim) scrim.addEventListener('click', () => setDrawer(false));
+  if (menu) menu.addEventListener('click', () => setDrawer(true));
+  if (drawer) {
+    drawer.addEventListener('close', () => { if (menu) menu.setAttribute('aria-expanded', 'false'); });
+    // A tap on the backdrop, beside the panel, or on its close button.
+    drawer.addEventListener('click', (event) => {
+      const backdrop = event.target === drawer && event.clientX > drawer.getBoundingClientRect().right;
+      if (backdrop || event.target.closest('[data-close-drawer]')) setDrawer(false);
+    });
+    // Its links leave the page: going back must not find it still open.
+    window.addEventListener('pagehide', () => setDrawer(false));
+  }
 
   // --- workout sheet ----------------------------------------------------------
   // The entry sheet closes on its button and on a tap on the backdrop above it.
@@ -118,72 +122,10 @@
     if (backdrop || event.target.closest('[data-close-sheet]')) entrySheet.close();
   });
 
-  // --- panels ---------------------------------------------------------------
-  let changed = false;
-
-  function openPanel(link) {
-    title.textContent = link.dataset.title || link.textContent.replace(/\s*\(\d+\)$/, '');
-    changed = false;
-    frame.src = link.href;
-    sheet.hidden = false;
-    document.body.classList.add('panel-open');
-  }
-
-  function closePanel() {
-    if (sheet.hidden) return;
-    sheet.hidden = true;
-    document.body.classList.remove('panel-open');
-    frame.src = 'about:blank';
-    if (changed) refresh();
-    changed = false;
-  }
-
-  const isHome = (href) => {
-    try { return new URL(href, window.location.href).pathname === home; } catch (e) { return false; }
-  };
-
-  document.addEventListener('click', (event) => {
-    const link = event.target.closest('a[data-panel]');
-    if (!link || event.metaKey || event.ctrlKey || event.shiftKey) return;
-    event.preventDefault();
-    setDrawer(false);
-    openPanel(link);
-  });
-
-  $('panel-back').addEventListener('click', closePanel);
-  document.addEventListener('keydown', (event) => {
-    // An open <dialog> closes itself on Escape, and only itself.
-    if (event.key !== 'Escape' || document.querySelector('dialog[open]')) return;
-    if (drawer && !drawer.hidden) setDrawer(false);
-    else closePanel();
-  });
-
-  // Inside the panel, the page's own link home closes it, and any form sent
-  // there marks the chat for a refresh. A form that lands on the home page
-  // (choosing a plan, signing out) closes the panel too.
-  frame.addEventListener('load', () => {
-    let doc;
-    try { doc = frame.contentDocument; } catch (e) { return; }
-    if (!doc || sheet.hidden || frame.src === 'about:blank') return;
-    doc.documentElement.classList.add('in-panel');
-    // autofocus does not fire inside the frame: creating a routine lands on
-    // its name, and its editor on the exercise field.
-    const first = doc.querySelector('[autofocus]');
-    if (first) first.focus();
-    if (isHome(doc.location.href)) {
-      changed = true;
-      closePanel();
-      return;
-    }
-    doc.addEventListener('click', (event) => {
-      const a = event.target.closest('a[href]');
-      if (a && isHome(a.href)) {
-        event.preventDefault();
-        closePanel();
-      }
-    });
-    doc.addEventListener('submit', () => { changed = true; }, true);
-    doc.addEventListener('htmx:afterRequest', () => { changed = true; });
+  // Going back to this page may restore it as it was left: what another page
+  // changed (a routine, a proposal, a set) is read again from the server.
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted) refresh();
   });
 
   // --- cards ----------------------------------------------------------------

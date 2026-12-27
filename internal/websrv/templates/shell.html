@@ -1,0 +1,49 @@
+{{/* The shell every full page shares (shell.go fills .Page): the document
+     head, the header of the pages below the four tabs, the bottom bar and the
+     pill back to a running workout. */}}
+{{define "head"}}<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{{.Page.Title}} · Entreno</title>
+<meta name="theme-color" content="#0A0A0C">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="{{.Base}}/manifest.webmanifest">
+<link rel="icon" href="{{.Base}}/static/icon-192.png">
+<link rel="apple-touch-icon" href="{{.Base}}/static/icon-192.png">
+<link rel="preload" href="{{.Base}}/static/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{{.Base}}/static/app.css">{{range .Page.Styles}}
+<link rel="stylesheet" href="{{$.Base}}/static/{{.}}">{{end}}
+{{if .CSRF}}<meta name="csrf-token" content="{{.CSRF}}">
+{{end}}</head>{{end}}
+
+{{define "skip-link"}}<a id="skip-link" class="skip-link" href="#{{.Page.Main}}">Saltar al contenido</a>{{end}}
+
+{{/* The back button is a real link, so it works without scripts and in the
+     installed app, which has no browser back button. */}}
+{{define "page-head"}}{{template "skip-link" .}}
+<header class="page-head">
+  <a class="icon-btn page-back" href="{{.Page.Back}}" aria-label="Volver a {{.Page.BackLabel}}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+  <h1>{{.Page.Heading}}</h1>
+  {{with .Page.Chip}}<span class="date-chip">{{.}}</span>{{end}}
+</header>{{end}}
+
+{{/* data-mode-go lets modes.js switch screens in place on index.html; on every
+     other page these are plain links. */}}
+{{define "tabs"}}<nav id="tabs" class="tabs" aria-label="Principal">
+  <a href="{{.Base}}/" data-tab="home" data-mode-go="home"{{if eq .Page.Nav "home"}} aria-current="page"{{end}}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12"/></svg><span>Entrenar</span></a>
+  <a href="{{.Base}}/?modo=planificar" data-tab="plan" data-mode-go="plan"{{if eq .Page.Nav "plan"}} aria-current="page"{{end}}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Planificar</span></a>
+  <a href="{{.Base}}/?modo=progreso" data-tab="progress" data-mode-go="progress"{{if eq .Page.Nav "progress"}} aria-current="page"{{end}}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Progreso</span></a>
+  <a href="{{.Base}}/?modo=tu" data-tab="you" data-mode-go="you"{{if eq .Page.Nav "you"}} aria-current="page"{{end}}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span>Tú</span></a>
+</nav>{{end}}
+
+{{/* The bottom of every page below the tabs. page.js keeps the pill's clock
+     and hides it once the person has finished, as modes.js does on index. */}}
+{{define "page-foot"}}{{with .Page.Pill}}<a id="workout-pill" class="workout-pill" href="{{$.Base}}/?modo=entrenar" data-session-id="{{.SessionID}}"{{if .Timed}} data-workout-elapsed="{{.Elapsed}}"{{end}}>
+  <span class="live-dot" aria-hidden="true"></span><span>{{.Name}}</span>
+  <span class="num">{{.Count}}</span>
+  {{if .Timed}}<span class="num clock" data-clock>0:00</span>{{end}}
+</a>{{end}}
+{{template "tabs" .}}
+<script src="{{.Base}}/static/page.js" defer></script>{{end}}

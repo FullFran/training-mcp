@@ -135,6 +135,8 @@ type pageData struct {
 	// Unit is the person's default weight unit, "kg" or "lb"; every weight
 	// shown on the page is in it. Empty is filled in by render.
 	Unit string
+	// Page is what the shared head, header and bottom bar show; render fills it.
+	Page pageShell
 	// CanExport shows the backup link where /export.db is served.
 	CanExport bool
 	// RestTarget is the person's rest between sets in seconds, shared with the
@@ -542,6 +544,8 @@ func (s *Server) today(w http.ResponseWriter, r *http.Request) {
 	s.render(w, r, "index.html", data)
 }
 
+const invalidSet = "Datos inválidos: revisa ejercicio, peso, reps y RPE (1-10)."
+
 func (s *Server) addSet(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseForm(); err != nil {
 		s.fail(w, err)
@@ -557,6 +561,13 @@ func (s *Server) addSet(w http.ResponseWriter, r *http.Request) {
 	message := ""
 	if errWeight != nil || errReps != nil || errRPE != nil {
 		message = "Revisa peso, reps y RPE."
+	} else if key := setKey(r); key != "" {
+		var ok bool
+		if message, ok = s.addKeyedSet(w, r, key, training.AddSetInput{
+			Exercise: exercise, WeightKG: weight, Reps: reps, RPE: rpe, Technique: technique, Category: category,
+		}); !ok {
+			return
+		}
 	} else {
 		session, err := s.ensureToday(r.Context())
 		if err != nil {
@@ -569,7 +580,7 @@ func (s *Server) addSet(w http.ResponseWriter, r *http.Request) {
 		})
 		switch {
 		case errors.Is(err, training.ErrValidation):
-			message = "Datos inválidos: revisa ejercicio, peso, reps y RPE (1-10)."
+			message = invalidSet
 		case err != nil:
 			s.fail(w, err)
 			return
@@ -1677,6 +1688,7 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, name string, dat
 	data.CanExport = s.opts.Export
 	data.CoachOn = s.opts.Coach != nil
 	data.ConnectorsOn = s.opts.Coach != nil && s.opts.Connectors != nil
+	data.Page = s.shellFor(r.Context(), name, data)
 	s.renderTo(w, name, data)
 }
 

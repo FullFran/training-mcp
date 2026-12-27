@@ -61,7 +61,7 @@
   <div class="chart-head"><strong>{{.Date}}</strong><span class="num">{{if .WeightKG}}{{wt .WeightKG}} {{unit}}{{else}}<span class="muted">sin peso ese día</span>{{end}}</span></div>
   {{if .Context}}<p class="muted">{{.Context}}</p>{{end}}
   {{template "measure-record" .}}
-  <a class="ghost wide" href="{{$.Base}}/body/{{.ID}}" data-panel data-title="Medición del {{.Date}}">Corregir o borrar</a>
+  <a class="ghost wide" href="{{$.Base}}/body/{{.ID}}">Corregir o borrar</a>
 </article>{{end}}
 {{if .More}}<p class="muted">Aquí salen las últimas; pide las anteriores al coach.</p>{{end}}
 {{end}}{{end}}
@@ -69,22 +69,11 @@
 {{/* One assessment, pushed from Cuerpo. */}}
 {{define "measure.html"}}<!doctype html>
 <html lang="es">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Medición del {{.Measure.Entry.Date}}</title>
-<meta name="theme-color" content="#0A0A0C">
-<link rel="manifest" href="{{.Base}}/manifest.webmanifest">
-<link rel="icon" href="{{.Base}}/static/icon-192.png">
-<link rel="stylesheet" href="{{.Base}}/static/app.css">
-</head>
+{{template "head" .}}
 <body data-base="{{.Base}}" class="pushed">
-<header class="bar back-only">
-  <a class="ghost" href="{{.Base}}/?modo=progreso">‹ Progreso</a>
-</header>
+{{template "page-head" .}}
 {{with .Measure}}
-<main class="screen">
-  <header class="screen-head"><h1>Medición</h1><span class="date-chip">{{.Entry.Date}}</span></header>
+<main id="contenido" class="screen" tabindex="-1">
   <section class="card measure-card">
     <div class="chart-head"><strong>Peso del día</strong><span class="num">{{if .Entry.WeightKG}}{{wt .Entry.WeightKG}} {{unit}}{{else}}<span class="muted">sin registrar</span>{{end}}</span></div>
     {{template "measure-record" .Entry}}
@@ -107,5 +96,6 @@
   </form>
 </main>
 {{end}}
+{{template "page-foot" .}}
 </body>
 </html>{{end}}

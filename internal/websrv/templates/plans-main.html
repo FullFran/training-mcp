@@ -1,4 +1,4 @@
-{{define "plans-main.html"}}<main id="plans"{{if .Editing}} class="plan-editor" hx-vals='{"rutina":"{{.Editing}}"}'{{end}}>
+{{define "plans-main.html"}}<main id="plans" tabindex="-1"{{if .Editing}} class="plan-editor" hx-vals='{"rutina":"{{.Editing}}"}'{{end}}>
   {{if .Error}}<p class="alert" role="alert">{{.Error}}</p>{{end}}
 
   {{if .Creating}}

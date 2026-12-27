@@ -1,26 +1,11 @@
 {{define "session.html"}}<!doctype html>
 <html lang="es">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Sesión del {{.Session.Date}} · Entreno</title>
-<meta name="theme-color" content="#0A0A0C">
-<link rel="manifest" href="{{.Base}}/manifest.webmanifest">
-<link rel="icon" href="{{.Base}}/static/icon-192.png">
-<link rel="stylesheet" href="{{.Base}}/static/app.css">
-{{if .CSRF}}<meta name="csrf-token" content="{{.CSRF}}">
-{{end}}</head>
+{{template "head" .}}
 <body data-base="{{.Base}}"{{if .CSRF}} hx-headers='{"X-CSRF-Token":"{{.CSRF}}"}'{{end}}>
 
-<header class="bar back-only">
-  <div>
-    <strong>{{.Session.Date}}</strong>
-    {{if eq .Session.Date .Today}}<span class="muted">hoy</span>{{end}}
-  </div>
-  <a class="ghost" href="{{.Base}}/?modo=progreso">Progreso</a>
-</header>
+{{template "page-head" .}}
 
-<main>
+<main id="contenido" tabindex="-1">
   {{if .EditSets}}{{template "set-editor" .}}{{else}}
   {{template "panel.html" .}}
   <a class="btn wide" href="{{.Base}}/s/{{.Session.ID}}?editar=1">Editar series</a>
@@ -52,6 +37,7 @@
     </form>
   </details>
 </main>
+{{template "page-foot" .}}
 </body>
 </html>
 {{end}}
