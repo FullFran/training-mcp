@@ -119,7 +119,7 @@
       remove.className = 'ghost';
       remove.textContent = '×';
       remove.setAttribute('aria-label', 'Quitar foto ' + (i + 1));
-      remove.style.cssText = 'position: absolute; top: -6px; right: -6px; min-height: 0; padding: 0 6px; line-height: 1.4; border-radius: 999px; background: var(--bg);';
+      remove.style.cssText = 'position: absolute; top: -6px; right: -6px; min-height: 0; padding: 0 6px; line-height: 1.4; border-radius: 999px; background: var(--color-bg);';
       remove.addEventListener('click', () => { photos.splice(i, 1); render(); });
       box.append(img, remove);
       tray.appendChild(box);

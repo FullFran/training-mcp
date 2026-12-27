@@ -3,14 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Entreno</title>
-<meta name="theme-color" content="#0f1115">
+<title>{{if eq .Mode "train"}}Entreno en curso{{else if eq .Mode "plan"}}Planificar{{else if eq .Mode "progress"}}Progreso{{else if eq .Mode "you"}}Tú{{else}}Entrenar{{end}} · Entreno</title>
+<meta name="theme-color" content="#0A0A0C">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="{{.Base}}/manifest.webmanifest">
 <link rel="icon" href="{{.Base}}/static/icon-192.png">
 <link rel="apple-touch-icon" href="{{.Base}}/static/icon-192.png">
+<link rel="preload" href="{{.Base}}/static/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{{.Base}}/static/app.css">
 {{if .CSRF}}<meta name="csrf-token" content="{{.CSRF}}">
 {{end}}</head>
@@ -173,10 +174,9 @@
 <header class="bar train-bar">
   <a class="icon-btn collapse" href="{{.Base}}/" data-mode-go="home" aria-label="Minimizar el entreno">⌄</a>
   <div class="wk-title">
-    <span class="wk-plan" data-live="title">{{if .Session.PlanName}}{{.Session.PlanName}}{{else}}Entreno libre{{end}}</span>
+    <h1 class="wk-plan" data-live="title">{{if .Session.PlanName}}{{.Session.PlanName}}{{else}}Entreno libre{{end}}</h1>
     <span class="wk-stats"><span id="wk-clock" class="clock num" data-clock>0:00</span> <span class="muted num" data-live="sets">{{.WorkingSetCount}}{{if .Progress}}/{{.PlannedSets}}{{end}} serie{{if or (ne .WorkingSetCount 1) .Progress}}s{{end}}</span></span>
   </div>
-  <button type="button" id="finish-open" class="btn primary finish-open" aria-controls="finish">Terminar</button>
 </header>
 <main id="train" class="train">
   {{template "panel.html" .}}
@@ -385,10 +385,11 @@
   <details id="wk-more" class="wk-more">
     <summary>{{if $active}}Ajustar{{else}}Registrar una serie{{end}}</summary>
     <div class="sheet-scrim" data-close-sheet></div>
-    <div class="wk-sheet" role="dialog" aria-label="Entreno">
-    <div class="sheet-head"><span class="grab" aria-hidden="true"></span><button type="button" class="ghost mini" data-close-sheet>Cerrar</button></div>
+    <div class="wk-sheet" role="dialog" aria-label="Registrar una serie" tabindex="-1">
+    <div class="sheet-head"><span class="grab" aria-hidden="true"></span><h2 class="sheet-title">Registrar serie</h2><button type="button" class="ghost mini" data-close-sheet>Cerrar</button></div>
     <form id="entry" class="card"
           hx-post="{{.Base}}/sets"
+          hx-sync="this:drop" hx-disabled-elt="find button[type=submit]"
           hx-target="#panel"
           hx-swap="outerHTML"
           autocomplete="off">
@@ -419,7 +420,7 @@
 
       <div class="row">
         <div class="stepper" data-target="weight" data-step="{{if eq unit "lb"}}5{{else}}2.5{{end}}" data-min="{{wmin}}">
-          <span class="label">Peso (<span data-unit-label>{{unit}}</span>)</span>
+          <label class="label" for="weight">Peso (<span data-unit-label>{{unit}}</span>)</label>
           <div class="controls">
             <button type="button" class="pad" data-delta="-1" aria-label="Bajar peso">−</button>
             <input id="weight" name="weight_kg" type="number" inputmode="decimal"
@@ -430,7 +431,7 @@
         </div>
 
         <div class="stepper" data-target="reps" data-step="1" data-min="1">
-          <span class="label">Reps</span>
+          <label class="label" for="reps">Reps</label>
           <div class="controls">
             <button type="button" class="pad" data-delta="-1" aria-label="Bajar reps">−</button>
             <input id="reps" name="reps" type="number" inputmode="numeric"
@@ -457,13 +458,13 @@
 
       <details class="tech">
         <summary>Técnica y nota <span class="muted">(opcional)</span></summary>
-        <input id="technique" name="technique" type="text" list="techniques"
+        <input id="technique" name="technique" type="text" aria-label="Técnica" list="techniques"
                autocapitalize="none" spellcheck="false" placeholder="drop set, rest-pause…">
         <datalist id="techniques">
           {{range techniques}}<option value="{{.}}"></option>{{end}}
         </datalist>
         <div class="note-edit">
-          <input id="note" type="text" maxlength="280" placeholder="montaje: asiento 4, agarre ancho…">
+          <input id="note" type="text" maxlength="280" aria-label="Nota de montaje" placeholder="montaje: asiento 4, agarre ancho…">
           <button type="button" id="save-note" class="mini">Guardar nota</button>
         </div>
       </details>
@@ -474,14 +475,16 @@
     </div>
   </details>
 </section>
-{{if .CoachOn}}
-<!-- Asking the coach mid-workout: the chat opens over this screen and closes
-     back to the same point. -->
-<div id="chat-launch" class="chat-launch">
-  <button type="button" id="launch-open" class="launch-open" aria-controls="coach-sheet">Pregunta a tu coach</button>
-  <button type="button" id="launch-mic" class="mic" aria-controls="coach-sheet" aria-label="Dictar al coach">🎤</button>
+<!-- The thumb's row: ask the coach, or finish. -->
+<div class="dock-actions">
+  {{if .CoachOn}}<!-- Asking the coach mid-workout: the chat opens over this screen and
+       closes back to the same point. -->
+  <div id="chat-launch" class="chat-launch">
+    <button type="button" id="launch-open" class="launch-open" aria-controls="coach-sheet" aria-label="Pregunta a tu coach">Coach…</button>
+    <button type="button" id="launch-mic" class="mic" aria-controls="coach-sheet" aria-label="Dictar al coach">🎤</button>
+  </div>{{end}}
+  <button type="button" id="finish-open" class="btn finish-open" aria-controls="finish" aria-haspopup="dialog">Terminar</button>
 </div>
-{{end}}
 </footer>
 {{if .CoachOn}}
 <script src="{{.Base}}/static/markdown.js" defer></script>
@@ -547,6 +550,16 @@
   <a href="{{.Base}}/?modo=progreso" data-tab="progress" data-mode-go="progress"{{if eq .Mode "progress"}} aria-current="page"{{end}}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Progreso</span></a>
   <a href="{{.Base}}/?modo=tu" data-tab="you" data-mode-go="you"{{if eq .Mode "you"}} aria-current="page"{{end}}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span>Tú</span></a>
 </nav>
+
+<!-- One persistent live region: saved sets, failures and the end of rest. -->
+<div id="toast" class="toast" role="status" aria-atomic="true"></div>
+<dialog id="confirm" class="confirm" aria-modal="true" aria-labelledby="confirm-text">
+  <p id="confirm-text"></p>
+  <form method="dialog">
+    <button type="submit" class="btn" value="cancel">Cancelar</button>
+    <button type="submit" class="destructive" value="ok">Sí, borrar</button>
+  </form>
+</dialog>
 
 <script id="exercise-info" type="application/json">{{.InfoJSON}}</script>
 <script src="{{.Base}}/static/htmx.min.js" defer></script>

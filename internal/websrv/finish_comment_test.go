@@ -13,7 +13,7 @@ func TestFinishSummaryOffersCommentingWithTheCoach(t *testing.T) {
 	if w := post(t, owner, base+"/sets", setForm("press banca", "80", "5", "8"), true); w.Code != 200 {
 		t.Fatalf("logging a set: %d %s", w.Code, w.Body)
 	}
-	finish := section(t, get(t, owner, base+"/").Body.String(), `id="finish"`, "</section>")
+	finish := section(t, get(t, owner, base+"/").Body.String(), `id="finish"`, "</dialog>")
 	for _, want := range []string{
 		`id="finish-comment"`, `href="` + base + `/?modo=planificar"`, `data-mode-go="plan"`, `data-new-chat`,
 		`data-ask="Comenta mi sesión de hoy (Entreno libre, 2026-08-07): ¿qué tal ha ido y qué ajusto para la próxima?"`,
@@ -33,7 +33,7 @@ func TestFinishSummaryOffersCommentingWithTheCoach(t *testing.T) {
 
 	h, _ := newServer(t)
 	post(t, h, base+"/sets", setForm("press banca", "80", "5", "8"), true)
-	if off := section(t, get(t, h, base+"/").Body.String(), `id="finish"`, "</section>"); strings.Contains(off, "Comentar con el coach") {
+	if off := section(t, get(t, h, base+"/").Body.String(), `id="finish"`, "</dialog>"); strings.Contains(off, "Comentar con el coach") {
 		t.Fatalf("with the coach off the summary must not offer it:\n%s", off)
 	}
 }

@@ -24,6 +24,127 @@
     return u ? u.value : unitDefault;
   };
 
+  // --- feedback ------------------------------------------------------------
+  // One persistent live region says what happened: a set saved, a write that
+  // did not arrive, the end of the rest.
+  const toast = document.getElementById('toast');
+  let toastTimer = null;
+  function announce(message, kind) {
+    if (!toast) return;
+    toast.textContent = '';
+    toast.classList.toggle('error', kind === 'error');
+    clearTimeout(toastTimer);
+    // Emptied first so the same message twice is announced twice.
+    toastTimer = setTimeout(() => {
+      toast.textContent = message;
+      toastTimer = setTimeout(() => { toast.textContent = ''; }, kind === 'error' ? 8000 : 4000);
+    }, 50);
+  }
+
+  const SET_FAILED = 'No se ha podido guardar la serie. Inténtalo de nuevo.';
+  const CHANGE_FAILED = 'No se ha podido guardar el cambio. Inténtalo de nuevo.';
+  const isSetLog = (config) => Boolean(config) && /\/sets$/.test(config.path);
+
+  // A write that hangs on gym wifi must end in an error, not in silence.
+  if (window.htmx) window.htmx.config.timeout = 15000;
+
+  // Only one set is in flight at a time: a second response would swap into a
+  // panel that is already gone, and a second tap would log the set twice.
+  let saving = false;
+  document.body.addEventListener('htmx:beforeRequest', (event) => {
+    const config = event.detail.requestConfig;
+    if (!config || config.verb === 'get') return;
+    if (isSetLog(config)) {
+      if (saving) {
+        event.preventDefault();
+        announce('Guardando la serie anterior. Espera un momento.');
+        return;
+      }
+      saving = true;
+      event.detail.xhr.addEventListener('loadend', () => { saving = false; });
+    }
+    const form = event.detail.elt.closest('form');
+    if (form) form.querySelectorAll('.retry-box').forEach((el) => el.remove());
+  });
+
+  // Nothing is swapped on a failure, so what was typed stays; the message and
+  // its retry sit next to it.
+  function failed(event) {
+    const config = event.detail.requestConfig;
+    if (!config || config.verb === 'get') return;
+    const elt = event.detail.elt;
+    const message = isSetLog(config) ? SET_FAILED : CHANGE_FAILED;
+    announce(message, 'error');
+    if (!elt || elt === document.body) return;
+    const form = elt.closest('form');
+    const host = form || elt.parentElement;
+    host.querySelectorAll('.retry-box').forEach((el) => el.remove());
+    const box = document.createElement('div');
+    box.className = 'retry-box';
+    const text = document.createElement('span');
+    text.textContent = message;
+    // Inside a modal dialog the page's live region is inert.
+    if (elt.closest('dialog')) text.setAttribute('role', 'alert');
+    const retry = document.createElement('button');
+    retry.type = 'button';
+    retry.className = 'btn mini';
+    retry.textContent = 'Reintentar';
+    retry.addEventListener('click', () => {
+      box.remove();
+      if (form) form.requestSubmit();
+      else elt.click();
+    });
+    box.append(text, retry);
+    if (!form) elt.after(box);
+    else if (form.id === 'entry') form.querySelector('button[type="submit"]').before(box);
+    else form.appendChild(box);
+    if (form && form.id === 'entry') {
+      const more = document.getElementById('wk-more');
+      if (more) more.open = true;
+    }
+    box.scrollIntoView({ block: 'nearest' });
+  }
+  ['htmx:sendError', 'htmx:responseError', 'htmx:timeout'].forEach((name) => {
+    document.body.addEventListener(name, failed);
+  });
+
+  // Destructive actions ask in the app's own dialog, not the browser's.
+  document.body.addEventListener('htmx:confirm', (event) => {
+    const dialog = document.getElementById('confirm');
+    if (!event.detail.question || !dialog || !dialog.showModal) return;
+    event.preventDefault();
+    document.getElementById('confirm-text').textContent = event.detail.question;
+    dialog.querySelector('[value="ok"]').textContent = /^¿Quitar/.test(event.detail.question) ? 'Sí, quitar' : 'Sí, borrar';
+    dialog.returnValue = '';
+    dialog.onclose = () => { if (dialog.returnValue === 'ok') event.detail.issueRequest(true); };
+    dialog.showModal();
+  });
+
+  // The entry sheet takes the focus when it opens and gives it back.
+  const entrySheet = document.getElementById('wk-more');
+  if (entrySheet) {
+    entrySheet.addEventListener('toggle', () => {
+      const panel = entrySheet.querySelector('.wk-sheet');
+      const summary = entrySheet.querySelector(':scope > summary');
+      if (entrySheet.open && !entrySheet.contains(document.activeElement.closest('.wk-sheet'))) panel.focus();
+      else if (!entrySheet.open && panel.contains(document.activeElement)) summary.focus();
+    });
+  }
+
+  // Steppers of the set rows: plate jumps for weight, one for reps.
+  document.addEventListener('click', (event) => {
+    const btn = event.target.closest('.row-step');
+    if (!btn) return;
+    const row = btn.closest('form');
+    const input = row.querySelector('input[name="' + btn.dataset.field + '"]');
+    const unit = row.querySelector('input[name="weight_unit"]');
+    const step = btn.dataset.field === 'reps' ? 1 : (unit && unit.value === 'lb' ? 5 : 2.5);
+    const next = (parseFloat(input.value) || 0) + parseFloat(btn.dataset.delta) * step;
+    input.value = Math.max(parseFloat(input.min) || 1, Math.round(next * 100) / 100);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    buzz(8);
+  });
+
   const buzz = (ms) => { if (navigator.vibrate) navigator.vibrate(ms); };
   const num = (v) => Math.round(parseFloat(v) * 100) / 100;
 
@@ -355,17 +476,18 @@
     f.setAttribute('hx-post', `${base}/sets/${li.dataset.setId}/update`);
     f.setAttribute('hx-target', '#panel');
     f.setAttribute('hx-swap', 'outerHTML');
+    const field = (label, input, cls) => `<label class="fld${cls || ''}"><span>${label}</span>${input}</label>`;
     f.innerHTML =
-      `<input name="weight_kg" type="number" step="${unitDefault === 'lb' ? '0.1' : '0.5'}" min="${unitDefault === 'lb' ? '0.1' : '0.5'}" inputmode="decimal" value="${li.dataset.weight}" aria-label="Peso">` +
+      field('Peso', `<input name="weight_kg" type="number" step="${unitDefault === 'lb' ? '0.1' : '0.5'}" min="${unitDefault === 'lb' ? '0.1' : '0.5'}" inputmode="decimal" value="${li.dataset.weight}">`) +
       `<input type="hidden" name="weight_unit" value="${unitDefault}">` +
+      field('Reps', `<input name="reps" type="number" step="1" min="1" inputmode="numeric" value="${li.dataset.reps}">`) +
+      field('RPE', `<input name="rpe" type="number" step="0.5" min="1" max="10" inputmode="decimal" value="${li.dataset.rpe}">`) +
       `<button type="button" class="unit-toggle" data-unit-toggle aria-label="Unidad del peso: ${unitDefault}. Tocar para cambiarla">${unitDefault}</button>` +
-      `<input name="reps" type="number" step="1" min="1" inputmode="numeric" value="${li.dataset.reps}" aria-label="Reps">` +
-      `<input name="rpe" type="number" step="0.5" min="1" max="10" inputmode="decimal" value="${li.dataset.rpe}" aria-label="RPE">` +
-      `<input name="technique" type="text" list="techniques" placeholder="técnica" value="${li.dataset.technique || ''}" aria-label="Técnica">` +
+      field('Técnica', `<input name="technique" type="text" list="techniques" value="${li.dataset.technique || ''}">`, ' tech-field') +
       `<input type="hidden" name="category" value="working">` +
-      `<label class="warmup-toggle"><input type="checkbox" name="category" value="warmup"${li.dataset.category === 'warmup' ? ' checked' : ''}> W</label>` +
+      `<label class="warmup-toggle"><input type="checkbox" name="category" value="warmup"${li.dataset.category === 'warmup' ? ' checked' : ''}> Calent.</label>` +
       `<button type="submit" class="ok">Guardar</button>` +
-      `<button type="button" class="del" hx-post="${base}/sets/${li.dataset.setId}/delete" hx-target="#panel" hx-swap="outerHTML" hx-confirm="¿Borrar esta serie?" aria-label="Borrar serie">✕</button>`;
+      `<button type="button" class="del" hx-post="${base}/sets/${li.dataset.setId}/delete" hx-target="#panel" hx-swap="outerHTML" hx-confirm="¿Borrar esta serie?" aria-label="Borrar serie">Borrar</button>`;
     li.appendChild(f);
     // A weight left as shown, in the unit shown, is not sent: the stored kg
     // stays exactly as it was (a value shown in lb is rounded to 0.1 lb).
@@ -451,6 +573,8 @@
     const s = Math.abs(remaining) % 60;
     restTime.textContent = (remaining < 0 ? '-' : '') + m + ':' + String(s).padStart(2, '0');
     restBar.classList.toggle('done', remaining <= 0);
+    const label = restBar.querySelector('.rest-label');
+    if (label) label.textContent = remaining <= 0 ? 'Descanso terminado' : 'Descanso';
   }
 
   function stopRest() {
@@ -493,7 +617,10 @@
     ticker = setInterval(() => {
       remaining -= 1;
       paint();
-      if (remaining === 0) buzz([120, 80, 120]);
+      if (remaining === 0) {
+        buzz([120, 80, 120]);
+        announce('Descanso terminado.');
+      }
       if (remaining <= -30) stopRest();
     }, 1000);
   }
@@ -560,6 +687,7 @@
     seenSet = newest;
     if (!logged) return;
     const panel = document.getElementById('panel');
+    announce('Serie guardada: ' + panel.dataset.lastExercise + ', ' + panel.dataset.lastWeight + ' ' + unitDefault + ' × ' + panel.dataset.lastReps + '.');
     if (card && card.classList.contains('idle')) {
       card.classList.remove('idle');
       const summary = card.querySelector('#wk-more > summary');

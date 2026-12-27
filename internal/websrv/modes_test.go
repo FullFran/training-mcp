@@ -187,7 +187,7 @@ func TestActiveWorkoutLayer(t *testing.T) {
 	post(t, h, base+"/sets", setForm("banca", "80", "8", "8"), true)
 	body := get(t, h, base+"/?modo=entrenar").Body.String()
 	bar := section(t, body, `class="bar train-bar"`, "</header>")
-	for _, want := range []string{`data-mode-go="home"`, `id="wk-clock"`, "Día B", `id="finish-open"`} {
+	for _, want := range []string{`data-mode-go="home"`, `id="wk-clock"`, "Día B"} {
 		if !strings.Contains(bar, want) {
 			t.Fatalf("workout bar lacks %s: %s", want, bar)
 		}
@@ -300,13 +300,13 @@ func TestEntrenarFinishesWithASummary(t *testing.T) {
 		t.Fatal(err)
 	}
 	body := get(t, h, base+"/?modo=entrenar").Body.String()
-	if !strings.Contains(section(t, body, `class="bar train-bar"`, "</header>"), `id="finish-open"`) {
-		t.Fatal("training bar has no finish button")
+	if !strings.Contains(section(t, body, `<div class="dock-actions">`, "</footer>"), `id="finish-open"`) {
+		t.Fatal("training screen has no finish button")
 	}
 	post(t, h, base+"/sets", setForm("banca", "80", "8", "8"), true)
 	post(t, h, base+"/sets", setForm("banca", "85", "6", "9"), true)
 	panel := post(t, h, base+"/sets", setForm("remo", "60", "10", "8"), true).Body.String()
-	finish := section(t, panel, `id="finish"`, "</section>")
+	finish := section(t, panel, `id="finish"`, "</dialog>")
 	for _, want := range []string{"Resumen", "3 series", "2 ejercicios", "SI", "banca", "85 kg × 6", "remo", `id="finish-done"`, "Valorar la sesión"} {
 		if !strings.Contains(finish, want) {
 			t.Fatalf("summary lacks %s: %s", want, finish)
@@ -433,7 +433,7 @@ func TestEntrenarMarksWarmupsInTheSetTable(t *testing.T) {
 	if !strings.Contains(work, `<span class="set-n">1</span>`) {
 		t.Fatalf("the first working set is not set 1: %s", work)
 	}
-	finish := section(t, get(t, h, base+"/?modo=entrenar").Body.String(), `id="finish"`, "</section>")
+	finish := section(t, get(t, h, base+"/?modo=entrenar").Body.String(), `id="finish"`, "</dialog>")
 	if !strings.Contains(finish, "<strong>1 serie</strong>") || !strings.Contains(finish, "1 serie · mejor 100 kg × 5") {
 		t.Fatalf("the summary counts the warm-up: %s", finish)
 	}
