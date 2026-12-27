@@ -21,7 +21,7 @@
 
   const sheet = $('coach-sheet');
   const scrim = $('coach-scrim');
-  const more = $('wk-more');
+  const entrySheet = $('wk-sheet');
   const finish = () => $('finish');
   let finishing = false;
 
@@ -32,6 +32,7 @@
     body.classList.toggle('coach-open', overlay);
     if (scrim) scrim.hidden = !overlay;
     if (mode !== 'train') setFinish(false);
+    if (mode !== 'train' && entrySheet && entrySheet.open) entrySheet.close();
     // The workout belongs to Entrenar's tab.
     const tab = mode === 'train' ? 'home' : mode;
     document.querySelectorAll('#tabs [data-tab]').forEach((a) => {
@@ -172,9 +173,9 @@
 
   // An empty session starts by logging its first exercise.
   document.addEventListener('click', (event) => {
-    if (!event.target.closest('[data-free-session]') || !more) return;
+    if (!event.target.closest('[data-free-session]') || !entrySheet) return;
     go('train');
-    more.open = true;
+    if (!entrySheet.open) entrySheet.showModal();
     const exercise = $('exercise');
     if (exercise) {
       exercise.value = '';
@@ -285,8 +286,8 @@
 
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return;
-    // shell.js closes the entry sheet, the drawer or a panel first.
-    if ((more && more.open) || !$('panel-sheet').hidden) return;
+    // shell.js closes the drawer or a panel first.
+    if (!$('panel-sheet').hidden) return;
     // An open <dialog> closes itself on Escape.
     if (!finishing && !document.querySelector('dialog[open]')) closeCoach();
   });

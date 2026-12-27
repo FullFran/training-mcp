@@ -138,7 +138,7 @@
         actions.append(button('Conectar', 'primary mini', () => connect(c.id)));
       }
       actions.append(button('Quitar', 'ghost mini risky', async () => {
-        if (!window.confirm('¿Quitar ' + c.label + '? Se borran sus credenciales.')) return;
+        if (!await window.appConfirm('¿Quitar ' + c.label + '? Se borran sus credenciales.', 'Sí, quitar')) return;
         await call('POST', '/coach/connectors/' + c.id + '/remove', {});
         await load();
       }));

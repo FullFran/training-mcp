@@ -118,3 +118,60 @@ func TestStylesheetColoursComeFromTokens(t *testing.T) {
 		t.Errorf("colours outside the tokens layer: %q", found)
 	}
 }
+
+// The entry sheet is a modal dialog like the finish one, opened by a button.
+func TestEntrySheetIsAModalDialog(t *testing.T) {
+	h, _ := newServer(t)
+	body := get(t, h, base+"/?modo=entrenar").Body.String()
+	if !strings.Contains(body, `<dialog id="wk-sheet" class="wk-sheet" aria-modal="true" aria-labelledby="wk-sheet-title"`) {
+		t.Fatal("the entry sheet is not a labelled modal dialog")
+	}
+	if !strings.Contains(body, `id="wk-open" class="btn wk-open" aria-controls="wk-sheet" aria-haspopup="dialog"`) {
+		t.Error("no button opens the entry sheet")
+	}
+	if !strings.Contains(get(t, h, base+"/static/app.js").Body.String(), "entrySheet.showModal()") {
+		t.Error("app.js does not open the sheet as a modal")
+	}
+}
+
+// Every tab is a main landmark, and the live workout has a labelled nav even
+// with nothing logged.
+func TestTabsAndWorkoutHaveLandmarks(t *testing.T) {
+	h, _ := newServer(t)
+	body := get(t, h, base+"/").Body.String()
+	for _, id := range []string{"home", "progress", "you"} {
+		if !regexp.MustCompile(`<section id="` + id + `" [^>]*role="main"`).MatchString(body) {
+			t.Errorf("#%s is not a main landmark", id)
+		}
+	}
+	if !strings.Contains(section(t, body, `class="bar train-bar"`, "</header>"), `<nav aria-label="Entreno">`) {
+		t.Error("the workout header has no labelled nav")
+	}
+}
+
+// Destructive actions ask in the app's dialog on every page that has them,
+// never in the browser's.
+func TestDestructiveActionsUseTheAppDialog(t *testing.T) {
+	_, _, _, as := newConnectorWorld(t)
+	h := as(1)
+	for _, path := range []string{"/", "/coach/connectors"} {
+		body := get(t, h, base+path).Body.String()
+		for _, want := range []string{`<dialog id="confirm"`, "/static/confirm.js"} {
+			if !strings.Contains(body, want) {
+				t.Errorf("%s lacks %s", path, want)
+			}
+		}
+	}
+	for _, name := range []string{"app.js", "coach.js", "connectors.js"} {
+		script := get(t, h, base+"/static/"+name).Body.String()
+		if strings.Contains(script, "window.confirm(") {
+			t.Errorf("%s still uses the browser's confirm", name)
+		}
+		if !strings.Contains(script, "window.appConfirm(") {
+			t.Errorf("%s does not use the app dialog", name)
+		}
+	}
+	if !strings.Contains(get(t, h, base+"/sw.js").Body.String(), "/static/confirm.js") {
+		t.Error("confirm.js is not cached for offline use")
+	}
+}

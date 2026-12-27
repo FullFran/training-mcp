@@ -294,9 +294,10 @@
   <input type="hidden" name="category" value="">
   <button type="button" class="type-toggle" aria-label="Serie {{.Row.N}}: tocar para marcar calentamiento" data-n="{{.Row.N}}"><span class="set-n">{{.Row.N}}</span></button>
   <span class="prev">{{.Row.Previous}}</span>
+  {{template "unit-toggle"}}
   <span class="f f-weight wcell"><span class="cap" aria-hidden="true">Peso</span><span class="ctl">
     <button type="button" class="row-step" data-field="weight_kg" data-delta="-1" aria-label="Bajar peso, serie {{.Row.N}}">−</button>
-    <input name="weight_kg" type="number" inputmode="decimal" step="{{wstep}}" min="{{wmin}}" required value="{{.Row.Weight}}" aria-label="Peso, serie {{.Row.N}}">{{template "unit-toggle"}}
+    <input name="weight_kg" type="number" inputmode="decimal" step="{{wstep}}" min="{{wmin}}" required value="{{.Row.Weight}}" aria-label="Peso, serie {{.Row.N}}">
     <button type="button" class="row-step" data-field="weight_kg" data-delta="1" aria-label="Subir peso, serie {{.Row.N}}">+</button>
   </span></span>
   <span class="f f-reps"><span class="cap" aria-hidden="true">Reps</span><span class="ctl">

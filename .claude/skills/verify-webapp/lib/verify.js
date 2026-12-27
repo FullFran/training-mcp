@@ -170,7 +170,7 @@ const NAMES = {
   weight: /^Peso/,
   reps: /^Reps/,
   rpe: /^RPE/,
-  notSaved: /no se (ha |pudo )?(guard|registr)|sin conexi[oó]n|sin guardar|no (est[aá] )?guardad/i,
+  notSaved: /no se (ha |pudo |ha podido )?(guard|registr)|sin conexi[oó]n|sin guardar|no (est[aá] )?guardad/i,
 };
 
 const finishOpener = (page) => page.getByRole('button', { name: NAMES.finishOpener }).first();

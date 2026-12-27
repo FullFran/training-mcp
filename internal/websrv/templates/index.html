@@ -20,7 +20,7 @@
 <!-- Entrenar's tab: continue the live workout, or start the next routine.
      Plain links and forms, so it works without JavaScript; modes.js switches
      screens in place and keeps the URL. -->
-<section id="home" class="home screen" aria-label="Entrenar">
+<section id="home" class="home screen" role="main" aria-label="Entrenar">
   <header class="screen-head"><h1>Entrenar</h1><span class="date-chip">{{shortDate .Today}}</span></header>
   <a id="continue" class="hero continue" href="{{.Base}}/?modo=entrenar" data-mode-go="train"{{if not $active}} hidden{{end}}>
     <span class="eyebrow"><span class="live-dot" aria-hidden="true"></span><span class="when-live">En curso</span><span class="when-done">Terminado hoy</span></span>
@@ -95,7 +95,7 @@
 
 <!-- Progreso: rendered here when the page opens on it, otherwise loaded from
      /progress the first time the tab is shown (progress.js). -->
-<section id="progress" class="screen" aria-label="Progreso">
+<section id="progress" class="screen" role="main" aria-label="Progreso">
   <header class="screen-head"><h1>Progreso</h1></header>
   <div id="progress-body" class="progress-body" hx-get="{{.Base}}/progress" hx-trigger="progress:load" hx-swap="innerHTML"{{if .StatsReady}} data-ready{{end}}>
   {{if .StatsReady}}{{template "progress-body" .}}{{else}}<p class="muted pg-loading">Cargando…</p>{{end}}
@@ -104,7 +104,7 @@
 
 <!-- Tú: the person, the coach's configuration, training settings and data.
      Rows open the existing pages as pushed panels. -->
-<section id="you" class="screen" aria-label="Tú">
+<section id="you" class="screen" role="main" aria-label="Tú">
   <header class="screen-head"><h1>Tú</h1></header>
   <a class="profile-card" href="{{.Base}}/memory" data-panel data-title="Perfil">
     <span class="avatar" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></span>
@@ -172,7 +172,7 @@
      leaves a pill on every tab; the list, the entry sheet and the coach
      overlay never move it. -->
 <header class="bar train-bar">
-  <a class="icon-btn collapse" href="{{.Base}}/" data-mode-go="home" aria-label="Minimizar el entreno">⌄</a>
+  <nav aria-label="Entreno"><a class="icon-btn collapse" href="{{.Base}}/" data-mode-go="home" aria-label="Minimizar el entreno">⌄</a></nav>
   <div class="wk-title">
     <h1 class="wk-plan" data-live="title">{{if .Session.PlanName}}{{.Session.PlanName}}{{else}}Entreno libre{{end}}</h1>
     <span class="wk-stats"><span id="wk-clock" class="clock num" data-clock>0:00</span> <span class="muted num" data-live="sets">{{.WorkingSetCount}}{{if .Progress}}/{{.PlannedSets}}{{end}} serie{{if or (ne .WorkingSetCount 1) .Progress}}s{{end}}</span></span>
@@ -382,11 +382,11 @@
     <button type="button" class="rest-adj" data-delta="15">+15</button>
     <button type="button" class="rest-skip">Saltar</button>
   </div>
-  <details id="wk-more" class="wk-more">
-    <summary>{{if $active}}Ajustar{{else}}Registrar una serie{{end}}</summary>
-    <div class="sheet-scrim" data-close-sheet></div>
-    <div class="wk-sheet" role="dialog" aria-label="Registrar una serie" tabindex="-1">
-    <div class="sheet-head"><span class="grab" aria-hidden="true"></span><h2 class="sheet-title">Registrar serie</h2><button type="button" class="ghost mini" data-close-sheet>Cerrar</button></div>
+  <div id="wk-more" class="wk-more">
+    <button type="button" id="wk-open" class="btn wk-open" aria-controls="wk-sheet" aria-haspopup="dialog">{{if $active}}Ajustar{{else}}Registrar una serie{{end}}</button>
+<!-- The entry form, as a modal sheet. -->
+<dialog id="wk-sheet" class="wk-sheet" aria-modal="true" aria-labelledby="wk-sheet-title" tabindex="-1">
+    <div class="sheet-head"><span class="grab" aria-hidden="true"></span><h2 id="wk-sheet-title" class="sheet-title">Registrar serie</h2><button type="button" class="ghost mini" data-close-sheet>Cerrar</button></div>
     <form id="entry" class="card"
           hx-post="{{.Base}}/sets"
           hx-sync="this:drop" hx-disabled-elt="find button[type=submit]"
@@ -472,8 +472,8 @@
       <button type="submit" class="primary">Añadir serie</button>
       <button type="button" id="repeat" class="ghost wide" hidden>Repetir última</button>
     </form>
-    </div>
-  </details>
+</dialog>
+  </div>
 </section>
 <!-- The thumb's row: ask the coach, or finish. -->
 <div class="dock-actions">
@@ -553,13 +553,7 @@
 
 <!-- One persistent live region: saved sets, failures and the end of rest. -->
 <div id="toast" class="toast" role="status" aria-atomic="true"></div>
-<dialog id="confirm" class="confirm" aria-modal="true" aria-labelledby="confirm-text">
-  <p id="confirm-text"></p>
-  <form method="dialog">
-    <button type="submit" class="btn" value="cancel">Cancelar</button>
-    <button type="submit" class="destructive" value="ok">Sí, borrar</button>
-  </form>
-</dialog>
+{{template "confirm-dialog" .}}
 
 <script id="exercise-info" type="application/json">{{.InfoJSON}}</script>
 <script src="{{.Base}}/static/htmx.min.js" defer></script>

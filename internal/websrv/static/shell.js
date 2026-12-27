@@ -110,9 +110,12 @@
   if (scrim) scrim.addEventListener('click', () => setDrawer(false));
 
   // --- workout sheet ----------------------------------------------------------
-  const more = $('wk-more');
+  // The entry sheet closes on its button and on a tap on the backdrop above it.
+  const entrySheet = $('wk-sheet');
   document.addEventListener('click', (event) => {
-    if (more && event.target.closest('[data-close-sheet]')) more.open = false;
+    if (!entrySheet || !entrySheet.open) return;
+    const backdrop = event.target === entrySheet && event.clientY < entrySheet.getBoundingClientRect().top;
+    if (backdrop || event.target.closest('[data-close-sheet]')) entrySheet.close();
   });
 
   // --- panels ---------------------------------------------------------------
@@ -149,9 +152,9 @@
 
   $('panel-back').addEventListener('click', closePanel);
   document.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape') return;
-    if (more && more.open) more.open = false;
-    else if (drawer && !drawer.hidden) setDrawer(false);
+    // An open <dialog> closes itself on Escape, and only itself.
+    if (event.key !== 'Escape' || document.querySelector('dialog[open]')) return;
+    if (drawer && !drawer.hidden) setDrawer(false);
     else closePanel();
   });
 

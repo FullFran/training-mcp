@@ -570,8 +570,8 @@
     });
   });
 
-  disconnect.addEventListener('click', () => {
-    if (!window.confirm('¿Desconectar tu cuenta de ChatGPT del coach?')) return;
+  disconnect.addEventListener('click', async () => {
+    if (!await window.appConfirm('¿Desconectar tu cuenta de ChatGPT del coach?', 'Sí, desconectar')) return;
     post('disconnect').then(() => {
       if (stream) { stream.close(); stream = null; }
       // Only the conversation goes; the server's cards stay.
@@ -725,8 +725,8 @@
     });
     const del = document.createElement('button');
     del.type = 'button'; del.className = 'ghost danger-text'; del.textContent = 'Borrar';
-    del.addEventListener('click', () => {
-      if (!window.confirm('¿Borrar «' + c.title + '»?')) return;
+    del.addEventListener('click', async () => {
+      if (!await window.appConfirm('¿Borrar «' + c.title + '»?')) return;
       post('conversations/' + c.id + '/delete').then(({ ok }) => {
         if (ok && c.id === conversation) newChat();
         loadConversations();
@@ -786,8 +786,8 @@
     document.dispatchEvent(new CustomEvent('drawer:close'));
     newChat();
   });
-  deleteAll.addEventListener('click', () => {
-    if (!window.confirm('¿Borrar todas tus conversaciones con el coach? Tus entrenos no se tocan.')) return;
+  deleteAll.addEventListener('click', async () => {
+    if (!await window.appConfirm('¿Borrar todas tus conversaciones con el coach? Tus entrenos no se tocan.')) return;
     post('conversations/delete-all').then(() => {
       newChat();
       loadConversations();

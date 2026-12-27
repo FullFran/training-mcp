@@ -75,7 +75,19 @@
     const elt = event.detail.elt;
     const message = isSetLog(config) ? SET_FAILED : CHANGE_FAILED;
     announce(message, 'error');
-    if (!elt || elt === document.body) return;
+    if (!elt || elt === document.body) {
+      // The page's live region is inert behind the open sheet (a setup note
+      // that did not save), so the sheet says it itself.
+      const note = document.querySelector('#entry .note-edit');
+      if (entrySheet && entrySheet.open && note) {
+        const box = document.createElement('p');
+        box.className = 'retry-box';
+        box.setAttribute('role', 'alert');
+        box.textContent = message;
+        note.after(box);
+      }
+      return;
+    }
     const form = elt.closest('form');
     const host = form || elt.parentElement;
     host.querySelectorAll('.retry-box').forEach((el) => el.remove());
@@ -98,10 +110,7 @@
     if (!form) elt.after(box);
     else if (form.id === 'entry') form.querySelector('button[type="submit"]').before(box);
     else form.appendChild(box);
-    if (form && form.id === 'entry') {
-      const more = document.getElementById('wk-more');
-      if (more) more.open = true;
-    }
+    if (form && form.id === 'entry') openSheet();
     box.scrollIntoView({ block: 'nearest' });
   }
   ['htmx:sendError', 'htmx:responseError', 'htmx:timeout'].forEach((name) => {
@@ -111,25 +120,27 @@
   // Destructive actions ask in the app's own dialog, not the browser's.
   document.body.addEventListener('htmx:confirm', (event) => {
     const dialog = document.getElementById('confirm');
-    if (!event.detail.question || !dialog || !dialog.showModal) return;
+    const question = event.detail.question;
+    if (!question || !window.appConfirm || !dialog) return;
     event.preventDefault();
-    document.getElementById('confirm-text').textContent = event.detail.question;
-    dialog.querySelector('[value="ok"]').textContent = /^¿Quitar/.test(event.detail.question) ? 'Sí, quitar' : 'Sí, borrar';
-    dialog.returnValue = '';
-    dialog.onclose = () => { if (dialog.returnValue === 'ok') event.detail.issueRequest(true); };
-    dialog.showModal();
+    window.appConfirm(question, /^¿Quitar/.test(question) ? 'Sí, quitar' : 'Sí, borrar')
+      .then((ok) => { if (ok) event.detail.issueRequest(true); });
   });
 
-  // The entry sheet takes the focus when it opens and gives it back.
-  const entrySheet = document.getElementById('wk-more');
-  if (entrySheet) {
-    entrySheet.addEventListener('toggle', () => {
-      const panel = entrySheet.querySelector('.wk-sheet');
-      const summary = entrySheet.querySelector(':scope > summary');
-      if (entrySheet.open && !entrySheet.contains(document.activeElement.closest('.wk-sheet'))) panel.focus();
-      else if (!entrySheet.open && panel.contains(document.activeElement)) summary.focus();
-    });
+  // The entry sheet is a modal dialog: the browser keeps the page behind
+  // inert, closes it on Escape and gives the focus back to the opener. The
+  // dialog itself takes the focus, so the keyboard does not pop up.
+  const entrySheet = document.getElementById('wk-sheet');
+  function openSheet() {
+    if (!entrySheet || entrySheet.open) return;
+    entrySheet.showModal();
+    entrySheet.focus();
   }
+  function closeSheet() {
+    if (entrySheet && entrySheet.open) entrySheet.close();
+  }
+  const sheetOpener = document.getElementById('wk-open');
+  if (sheetOpener) sheetOpener.addEventListener('click', openSheet);
 
   // Steppers of the set rows: plate jumps for weight, one for reps.
   document.addEventListener('click', (event) => {
@@ -236,8 +247,7 @@
   if (quick && form) {
     quick.addEventListener('click', () => {
       if (!form.checkValidity()) {
-        const more = document.getElementById('wk-more');
-        if (more) more.open = true;
+        openSheet();
         form.reportValidity();
         return;
       }
@@ -643,13 +653,18 @@
           ),
           body: 'seconds=' + restDefault
         }).catch(() => {});
+        const running = remaining > 0;
         remaining = Math.max(0, remaining + delta);
         paint();
+        if (running && remaining === 0) announce('Descanso terminado.');
         buzz(8);
         return;
       }
+      const running = remaining > 0;
       recordRest();
       stopRest();
+      // Ending it early is announced like a natural end (which already was).
+      if (running) announce('Descanso terminado.');
     });
   }
 
@@ -690,12 +705,10 @@
     announce('Serie guardada: ' + panel.dataset.lastExercise + ', ' + panel.dataset.lastWeight + ' ' + unitDefault + ' × ' + panel.dataset.lastReps + '.');
     if (card && card.classList.contains('idle')) {
       card.classList.remove('idle');
-      const summary = card.querySelector('#wk-more > summary');
-      if (summary) summary.textContent = 'Ajustar';
+      if (sheetOpener) sheetOpener.textContent = 'Ajustar';
     }
     // Logged from the sheet: close it so the chat and the timer show.
-    const more = document.getElementById('wk-more');
-    if (more) more.open = false;
+    closeSheet();
     // The chat shows the set as a card; the data is the server's, not the model's.
     document.dispatchEvent(new CustomEvent('workout:set-logged', { detail: {
       exercise: panel.dataset.lastExercise, weight: panel.dataset.lastWeight, unit: unitDefault,
