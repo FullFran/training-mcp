@@ -274,7 +274,7 @@ func TestConnectorsPanelIsLinkedOnlyWhenOn(t *testing.T) {
 			t.Fatalf("connector route without connectors: %s", p)
 		}
 	}
-	for _, f := range []string{"/static/connectors.js", "/static/coach-approvals.js", "/static/connectors.css"} {
+	for _, f := range []string{"/static/connectors.js", "/static/coach-approvals.js", "/static/pages-plan.css"} {
 		if w := get(t, as(1), base+f); w.Code != http.StatusOK {
 			t.Fatalf("%s = %d", f, w.Code)
 		}

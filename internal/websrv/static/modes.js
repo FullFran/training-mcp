@@ -13,23 +13,33 @@
   const QUERY = { train: 'entrenar', plan: 'planificar', progress: 'progreso', you: 'tu' };
   const MODES = { entrenar: 'train', planificar: 'plan', progreso: 'progress', tu: 'you' };
 
+  // Each screen has its own page title; shell.go renders the same ones.
+  const TITLES = { home: 'Entrenar', train: 'Entreno en curso', plan: 'Planificar', progress: 'Progreso', you: 'Tú' };
+
+  // The id of each screen's main landmark, where the skip link lands.
+  const MAINS = { plan: 'chat' };
+
   const fromURL = () => MODES[new URLSearchParams(window.location.search).get('modo')] || 'home';
   const urlFor = (mode) => base + '/' + (QUERY[mode] ? '?modo=' + QUERY[mode] : '');
 
   const sheet = $('coach-sheet');
   const scrim = $('coach-scrim');
-  const more = $('wk-more');
+  const entrySheet = $('wk-sheet');
   const finish = () => $('finish');
   let finishing = false;
 
   function show(mode, coach) {
     body.dataset.mode = mode;
+    document.title = (TITLES[mode] || TITLES.home) + ' · Entreno';
     const overlay = Boolean(coach) && mode === 'train' && Boolean(sheet);
     body.classList.toggle('coach-open', overlay);
     if (scrim) scrim.hidden = !overlay;
     if (mode !== 'train') setFinish(false);
+    if (mode !== 'train' && entrySheet && entrySheet.open) entrySheet.close();
     // The workout belongs to Entrenar's tab.
     const tab = mode === 'train' ? 'home' : mode;
+    const skip = $('skip-link');
+    if (skip) skip.setAttribute('href', '#' + (MAINS[mode] || mode));
     document.querySelectorAll('#tabs [data-tab]').forEach((a) => {
       if (a.dataset.tab === tab) a.setAttribute('aria-current', 'page');
       else a.removeAttribute('aria-current');
@@ -160,15 +170,17 @@
     document.querySelectorAll('.ex-chip').forEach((c) => {
       const on = c.dataset.chip === card.dataset.exercise;
       c.classList.toggle('current', on);
+      if (on) c.setAttribute('aria-current', 'true');
+      else c.removeAttribute('aria-current');
       if (on && c.scrollIntoView) c.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
     });
   }, true);
 
   // An empty session starts by logging its first exercise.
   document.addEventListener('click', (event) => {
-    if (!event.target.closest('[data-free-session]') || !more) return;
+    if (!event.target.closest('[data-free-session]') || !entrySheet) return;
     go('train');
-    more.open = true;
+    if (!entrySheet.open) entrySheet.showModal();
     const exercise = $('exercise');
     if (exercise) {
       exercise.value = '';
@@ -180,13 +192,23 @@
   // --- finishing -----------------------------------------------------------
   // The summary is part of the workout panel, so it is always the server's
   // latest; it stays open across a swap (rating a muscle re-renders the panel).
+  // It is a modal dialog: the browser moves focus into it, keeps the page
+  // behind inert and closes it on Escape; closing returns focus to Terminar.
   function setFinish(open) {
     finishing = open;
     const el = finish();
-    if (el) el.hidden = !open;
+    if (el && open && !el.open) el.showModal();
+    if (el && !open && el.open) el.close();
     body.classList.toggle('finish-open', open);
   }
   const finishOpen = $('finish-open');
+  // close does not bubble, and the dialog is replaced with the panel.
+  document.addEventListener('close', (event) => {
+    if (event.target.id !== 'finish' || event.target.open || !event.target.isConnected) return;
+    finishing = false;
+    body.classList.remove('finish-open');
+    if (finishOpen && body.dataset.mode === 'train') finishOpen.focus();
+  }, true);
   if (finishOpen) finishOpen.addEventListener('click', () => setFinish(true));
   document.addEventListener('click', (event) => {
     if (event.target.closest('[data-close-finish]')) setFinish(false);
@@ -269,9 +291,7 @@
 
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return;
-    // shell.js closes the entry sheet, the drawer or a panel first.
-    if ((more && more.open) || !$('panel-sheet').hidden) return;
-    if (finishing) setFinish(false);
-    else closeCoach();
+    // An open <dialog> closes itself on Escape.
+    if (!finishing && !document.querySelector('dialog[open]')) closeCoach();
   });
 })();

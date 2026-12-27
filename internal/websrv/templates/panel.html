@@ -12,7 +12,7 @@
   <section class="plan train-plan" aria-label="Entreno de hoy">
     <!-- One chip per exercise with its progress; tapping one opens its card. -->
     <nav class="ex-chips" aria-label="Ejercicios">
-      {{range .Cards}}<button type="button" class="ex-chip{{if .Skipped}} skipped{{else if .Done}} ok{{end}}{{if .Open}} current{{end}}" data-chip="{{.Exercise}}">{{if .Done}}<span aria-hidden="true">✓</span> {{end}}{{.Exercise}} <span class="num">{{.DoneSets}}{{if .TargetSets}}/{{.TargetSets}}{{end}}</span></button>
+      {{range .Cards}}<button type="button" class="ex-chip{{if .Skipped}} skipped{{else if .Done}} ok{{end}}{{if .Open}} current{{end}}" data-chip="{{.Exercise}}"{{if .Open}} aria-current="true"{{end}}>{{if .Done}}<span aria-hidden="true">✓</span> {{end}}{{.Exercise}} <span class="num">{{.DoneSets}}{{if .TargetSets}}/{{.TargetSets}}{{end}}</span></button>
       {{end}}
     </nav>
     {{if .PlanNotes}}<p class="plan-note">{{.PlanNotes}}</p>{{end}}
@@ -28,6 +28,7 @@
           <summary class="ex-head">
             <span class="chk">{{if .Skipped}}—{{else if .Done}}✓{{else}}○{{end}}</span>
             <span class="what">
+              {{if .Open}}<span class="now-tag">Ahora</span>{{end}}
               <span class="ex">{{if .Superset}}<span class="ss">{{.Superset}}</span>{{end}}{{.Exercise}}</span>
               <span class="rx">
                 {{- if not .Planned}}fuera de plan
@@ -39,7 +40,6 @@
           </summary>
           <div class="ex-body">
             <ol class="set-table" aria-label="Series de {{.Exercise}}">
-              <li class="set-row head" aria-hidden="true"><span>Serie</span><span>Anterior</span><span>{{unit}}</span><span>Reps</span><span>RPE</span><span></span></li>
               {{range .Logged}}
               <li class="set-row done{{if .Warmup}} warmup{{end}}" data-set-id="{{.ID}}"
                   data-weight="{{wt .WeightKG}}" data-reps="{{.Reps}}" data-rpe="{{if not .RPEImputed}}{{num .RPE}}{{end}}"
@@ -240,9 +240,9 @@
 
   {{if not .ReadOnly}}
   <!-- Finishing: what was done today, from the server's data. -->
-  <section id="finish" class="finish" role="dialog" aria-label="Resumen del entreno" hidden>
+  <dialog id="finish" class="finish" aria-modal="true" aria-labelledby="finish-title">
     <div class="sheet-head"><span class="grab" aria-hidden="true"></span><button type="button" class="ghost mini" data-close-finish>Seguir entrenando</button></div>
-    <h2>Resumen de hoy</h2>
+    <h2 id="finish-title">Resumen de hoy</h2>
     <p class="finish-totals"><strong>{{.WorkingSetCount}} serie{{if ne .WorkingSetCount 1}}s{{end}}</strong> · {{len .Blocks}} ejercicio{{if ne (len .Blocks) 1}}s{{end}} · SI {{num .Session.TotalSI}}{{if .Progress}} · plan {{doneCount .Progress}}/{{len .Progress}}{{end}}{{if .Timed}} · <span class="num clock" data-clock>{{clock .Elapsed}}</span>{{end}}</p>
     {{if .Blocks}}<ul class="finish-list">
       {{range .Blocks}}{{$block := .}}
@@ -284,20 +284,29 @@
     {{if and .CoachOn .Blocks}}<!-- A new Planificar conversation about this session, its message typed in. -->
     <a id="finish-comment" class="btn big finish-comment" href="{{.Base}}/?modo=planificar" data-mode-go="plan" data-new-chat
        data-ask="Comenta mi sesión de hoy ({{if .Session.PlanName}}{{.Session.PlanName}}{{else}}Entreno libre{{end}}, {{.Session.Date}}): ¿qué tal ha ido y qué ajusto para la próxima?"><span class="live-dot" aria-hidden="true"></span>Comentar con el coach</a>{{end}}
-  </section>
+  </dialog>
   {{end}}
 </section>
 {{end}}
 
-{{define "set-row"}}<form class="row-form" hx-post="{{.Base}}/sets" hx-target="#panel" hx-swap="outerHTML" autocomplete="off">
+{{define "set-row"}}<form class="row-form" hx-post="{{.Base}}/sets" hx-target="#panel" hx-swap="outerHTML" hx-sync="this:drop" hx-disabled-elt="find .check" autocomplete="off">
   <input type="hidden" name="exercise" value="{{.Exercise}}">
   <input type="hidden" name="category" value="">
   <button type="button" class="type-toggle" aria-label="Serie {{.Row.N}}: tocar para marcar calentamiento" data-n="{{.Row.N}}"><span class="set-n">{{.Row.N}}</span></button>
   <span class="prev">{{.Row.Previous}}</span>
-  <span class="wcell"><input name="weight_kg" type="number" inputmode="decimal" step="{{wstep}}" min="{{wmin}}" required value="{{.Row.Weight}}" aria-label="Peso, serie {{.Row.N}}">{{template "unit-toggle"}}</span>
-  <input name="reps" type="number" inputmode="numeric" step="1" min="1" required value="{{.Row.Reps}}" aria-label="Reps, serie {{.Row.N}}">
-  <input name="rpe" type="number" inputmode="decimal" step="0.5" min="1" max="10" required value="{{.Row.RPE}}" aria-label="RPE, serie {{.Row.N}}">
-  <button type="submit" class="check" aria-label="Registrar serie {{.Row.N}}">✓</button>
+  {{template "unit-toggle"}}
+  <span class="f f-weight wcell"><span class="cap" aria-hidden="true">Peso</span><span class="ctl">
+    <button type="button" class="row-step" data-field="weight_kg" data-delta="-1" aria-label="Bajar peso, serie {{.Row.N}}">−</button>
+    <input name="weight_kg" type="number" inputmode="decimal" step="{{wstep}}" min="{{wmin}}" required value="{{.Row.Weight}}" aria-label="Peso, serie {{.Row.N}}">
+    <button type="button" class="row-step" data-field="weight_kg" data-delta="1" aria-label="Subir peso, serie {{.Row.N}}">+</button>
+  </span></span>
+  <span class="f f-reps"><span class="cap" aria-hidden="true">Reps</span><span class="ctl">
+    <button type="button" class="row-step" data-field="reps" data-delta="-1" aria-label="Bajar reps, serie {{.Row.N}}">−</button>
+    <input name="reps" type="number" inputmode="numeric" step="1" min="1" required value="{{.Row.Reps}}" aria-label="Reps, serie {{.Row.N}}">
+    <button type="button" class="row-step" data-field="reps" data-delta="1" aria-label="Subir reps, serie {{.Row.N}}">+</button>
+  </span></span>
+  <span class="f f-rpe"><span class="cap" aria-hidden="true">RPE</span><input name="rpe" type="number" inputmode="decimal" step="0.5" min="1" max="10" required value="{{.Row.RPE}}" aria-label="RPE, serie {{.Row.N}}"></span>
+  <button type="submit" class="check" aria-label="Registrar serie {{.Row.N}}"><span aria-hidden="true">✓</span><span class="check-text">Registrar serie</span></button>
 </form>{{end}}
 
 {{/* unit-toggle is a weight input's unit: it starts on the person's default and

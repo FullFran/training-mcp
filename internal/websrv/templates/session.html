@@ -1,57 +1,45 @@
 {{define "session.html"}}<!doctype html>
 <html lang="es">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>{{.Session.Date}}</title>
-<meta name="theme-color" content="#0f1115">
-<link rel="manifest" href="{{.Base}}/manifest.webmanifest">
-<link rel="icon" href="{{.Base}}/static/icon-192.png">
-<link rel="stylesheet" href="{{.Base}}/static/app.css">
-{{if .CSRF}}<meta name="csrf-token" content="{{.CSRF}}">
-{{end}}</head>
+{{template "head" .}}
 <body data-base="{{.Base}}"{{if .CSRF}} hx-headers='{"X-CSRF-Token":"{{.CSRF}}"}'{{end}}>
 
-<header class="bar back-only">
-  <div>
-    <strong>{{.Session.Date}}</strong>
-    {{if eq .Session.Date .Today}}<span class="muted">hoy</span>{{end}}
-  </div>
-  <a class="ghost" href="{{.Base}}/?modo=progreso">Progreso</a>
-</header>
+{{template "page-head" .}}
 
-<main>
+<main id="contenido" class="page session-view" tabindex="-1">
   {{if .EditSets}}{{template "set-editor" .}}{{else}}
   {{template "panel.html" .}}
-  <a class="btn wide" href="{{.Base}}/s/{{.Session.ID}}?editar=1">Editar series</a>
-  {{if .Session.Sets}}<a class="list-row card-row" href="{{.Base}}/units/fix?session_id={{.Session.ID}}"><span class="row-main"><strong>Corregir pesos en lb</strong><span class="muted">Si estas series eran libras guardadas como kg</span></span><span class="chev" aria-hidden="true">›</span></a>{{end}}
+  {{if .Blocks}}<p class="hint">@8 es el RPE: esfuerzo de 1 a 10. SI: índice de estímulo; una serie a RPE 8 vale 1.</p>{{end}}
+  <a class="btn primary wide" href="{{.Base}}/s/{{.Session.ID}}?editar=1">Editar series</a>
+  {{if .Session.Sets}}<nav class="list" aria-label="Correcciones"><a class="list-row" href="{{.Base}}/units/fix?session_id={{.Session.ID}}"><span class="row-main"><strong>Corregir pesos en lb</strong><span class="muted">Si estas series eran libras guardadas como kg</span></span><span class="chev" aria-hidden="true">›</span></a></nav>{{end}}
   {{end}}
-  <form class="card notes-form" method="post" action="{{.Base}}/s/{{.Session.ID}}/notes" autocomplete="off">{{if .CSRF}}
+  <form class="section divided form" method="post" action="{{.Base}}/s/{{.Session.ID}}/notes" autocomplete="off">{{if .CSRF}}
     <input type="hidden" name="csrf_token" value="{{.CSRF}}">{{end}}
     <label class="field">
       <span>Notas de la sesión</span>
-      <textarea name="notes" rows="2" maxlength="2000" placeholder="Cómo dormiste, molestias, el gimnasio lleno…">{{.Session.Notes}}</textarea>
+      <textarea name="notes" rows="3" maxlength="2000" placeholder="Cómo dormiste, molestias, el gimnasio lleno…">{{.Session.Notes}}</textarea>
     </label>
-    <button type="submit" class="ghost wide">Guardar notas</button>
+    <button type="submit" class="btn wide">Guardar notas</button>
   </form>
-  {{if .Session.Sets}}<form class="card save-plan" method="post" action="{{.Base}}/s/{{.Session.ID}}/plan" autocomplete="off">{{if .CSRF}}
+  {{if .Session.Sets}}<form class="section divided form" method="post" action="{{.Base}}/s/{{.Session.ID}}/plan" autocomplete="off">{{if .CSRF}}
     <input type="hidden" name="csrf_token" value="{{.CSRF}}">{{end}}
+    <h2>Guardar como rutina</h2>
     <label class="field">
-      <span>Guardar como rutina</span>
-      <input type="text" name="name" value="{{if .Session.PlanName}}{{.Session.PlanName}}{{else}}Entreno {{.Session.Date}}{{end}}" maxlength="80" required>
+      <span>Nombre de la rutina</span>
+      <input type="text" name="name" value="{{if .Session.PlanName}}{{.Session.PlanName}}{{else}}Entreno {{shortDate .Session.Date}}{{end}}" maxlength="80" required{{if .Error}} aria-invalid="true" aria-describedby="session-error"{{end}}>
     </label>
-    <p class="muted">Con los cambios que hiciste en la sesión y lo que hiciste fuera del plan. Lo saltado no se copia.</p>
-    <button type="submit" class="primary wide">Guardar</button>
+    {{if .Error}}<p id="session-error" class="hint hint-error">{{.Error}}</p>{{end}}
+    <p class="hint">Con los cambios que hiciste en la sesión y lo que hiciste fuera del plan. Lo saltado no se copia.</p>
+    <button type="submit" class="btn wide">Guardar rutina</button>
   </form>{{end}}
-  <details class="danger-zone">
-    <summary>Borrar sesión</summary>
-    <form method="post" action="{{.Base}}/s/{{.Session.ID}}/delete">{{if .CSRF}}
-      <input type="hidden" name="csrf_token" value="{{.CSRF}}">{{end}}
-      <p class="muted">Se borran la sesión y sus {{len .Session.Sets}} serie{{if ne (len .Session.Sets) 1}}s{{end}}. No se puede deshacer.</p>
-      <button type="submit" class="ghost wide risky">Borrar definitivamente</button>
-    </form>
-  </details>
+  <form class="section divided form" method="post" action="{{.Base}}/s/{{.Session.ID}}/delete" data-confirm="¿Borrar {{if eq (len .Session.Sets) 1}}la sesión y su serie{{else if .Session.Sets}}la sesión y sus {{len .Session.Sets}} series{{else}}la sesión{{end}}? No se puede deshacer.">{{if .CSRF}}
+    <input type="hidden" name="csrf_token" value="{{.CSRF}}">{{end}}
+    <p class="hint">{{if eq (len .Session.Sets) 1}}Se borran la sesión y su serie.{{else if .Session.Sets}}Se borran la sesión y sus {{len .Session.Sets}} series.{{else}}La sesión no tiene series.{{end}} No se puede deshacer.</p>
+    <button type="submit" class="ghost wide risky">Borrar sesión</button>
+  </form>
 </main>
+{{template "page-foot" .}}
+{{template "confirm-dialog" .}}
+<script src="{{.Base}}/static/progress.js" defer></script>
 </body>
 </html>
 {{end}}
@@ -60,39 +48,47 @@
      way a session on a past date is logged after the fact. */}}
 {{define "set-editor"}}<section class="set-editor" aria-label="Series de la sesión">
   {{if .Error}}<p class="alert" role="alert">{{.Error}}</p>{{end}}
+  <p id="rpe-hint" class="hint">RPE: esfuerzo de 1 a 10; 10 es no poder hacer otra repetición.</p>
   {{$id := .Session.ID}}
-  {{range .Blocks}}
-  <article class="card block">
-    <header><span class="ex">{{.Exercise}}</span></header>
-    {{range .Sets}}
-    <div class="edit-set">
-      <form class="edit-form" method="post" action="{{$.Base}}/s/{{$id}}/sets/{{.ID}}/update" autocomplete="off">{{if $.CSRF}}
+  {{range .Blocks}}{{$exercise := .Exercise}}
+  <section class="section" aria-label="{{.Exercise}}">
+    <h2 class="cap-first">{{.Exercise}}</h2>
+    <ol class="list">
+    {{range $i, $set := .Sets}}{{$n := add $i 1}}
+    <li class="set-item">
+      <p class="set-item-title">Serie {{$n}}</p>
+      <form class="form" method="post" action="{{$.Base}}/s/{{$id}}/sets/{{.ID}}/update" autocomplete="off">{{if $.CSRF}}
         <input type="hidden" name="csrf_token" value="{{$.CSRF}}">{{end}}
-        <input name="weight_kg" type="number" inputmode="decimal" step="{{wstep}}" min="{{wmin}}" value="{{wt .WeightKG}}" aria-label="Peso ({{unit}})">
-        <input type="hidden" name="weight_was" value="{{wt .WeightKG}} {{unit}}">{{template "unit-select"}}
-        <input name="reps" type="number" inputmode="numeric" step="1" min="1" value="{{.Reps}}" aria-label="Reps">
-        <input name="rpe" type="number" inputmode="decimal" step="0.5" min="1" max="10" value="{{if not .RPEImputed}}{{num .RPE}}{{end}}" aria-label="RPE">
+        <div class="fields">
+          <label class="field"><span>Peso</span><input name="weight_kg" type="number" inputmode="decimal" step="{{wstep}}" min="{{wmin}}" value="{{wt .WeightKG}}"></label>
+          <label class="field"><span>Unidad</span><input type="hidden" name="weight_was" value="{{wt .WeightKG}} {{unit}}">{{template "unit-select"}}</label>
+          <label class="field"><span>Reps</span><input name="reps" type="number" inputmode="numeric" step="1" min="1" value="{{.Reps}}"></label>
+          <label class="field"><span>RPE</span><input name="rpe" type="number" inputmode="decimal" step="0.5" min="1" max="10" value="{{if not .RPEImputed}}{{num .RPE}}{{end}}" aria-describedby="rpe-hint"></label>
+        </div>
         <input type="hidden" name="category" value="working">
-        <label class="warmup-toggle"><input type="checkbox" name="category" value="warmup"{{if eq .Category "warmup"}} checked{{end}}> W</label>
-        <button type="submit" class="ok">Guardar</button>
+        <label class="check-row"><input type="checkbox" name="category" value="warmup"{{if eq .Category "warmup"}} checked{{end}}> <span>Calentamiento (no cuenta)</span></label>
+        <button type="submit" class="btn wide">Guardar serie {{$n}}</button>
       </form>
-      <form method="post" action="{{$.Base}}/s/{{$id}}/sets/{{.ID}}/delete">{{if $.CSRF}}
+      <form method="post" action="{{$.Base}}/s/{{$id}}/sets/{{.ID}}/delete" data-confirm="¿Borrar la serie {{$n}} de {{$exercise}}?">{{if $.CSRF}}
         <input type="hidden" name="csrf_token" value="{{$.CSRF}}">{{end}}
-        <button type="submit" class="del" aria-label="Borrar serie">✕</button>
+        <button type="submit" class="mini danger wide">Borrar serie {{$n}}</button>
       </form>
-    </div>
+    </li>
     {{end}}
-  </article>
+    </ol>
+  </section>
   {{end}}
-  <form class="card add-set" method="post" action="{{.Base}}/s/{{.Session.ID}}/sets" autocomplete="off">{{if .CSRF}}
+  <form class="section divided form" method="post" action="{{.Base}}/s/{{.Session.ID}}/sets" autocomplete="off">{{if .CSRF}}
     <input type="hidden" name="csrf_token" value="{{.CSRF}}">{{end}}
-    <input name="exercise" type="text" required autocapitalize="none" spellcheck="false" placeholder="ejercicio" aria-label="Ejercicio"{{with .Blocks}}{{with index . (add (len .) -1)}} value="{{.Exercise}}"{{end}}{{end}}>
-    <div class="rx-edit">
-      <input name="weight_kg" type="number" inputmode="decimal" step="{{wstep}}" min="{{wmin}}" required placeholder="{{unit}}" aria-label="Peso">{{template "unit-select"}}
-      <input name="reps" type="number" inputmode="numeric" step="1" min="1" required placeholder="reps" aria-label="Reps">
-      <input name="rpe" type="number" inputmode="decimal" step="0.5" min="1" max="10" required placeholder="RPE" aria-label="RPE">
+    <h2>Añadir una serie</h2>
+    <label class="field"><span>Ejercicio</span><input name="exercise" type="text" required autocapitalize="none" spellcheck="false"{{with .Blocks}}{{with index . (add (len .) -1)}} value="{{.Exercise}}"{{end}}{{end}}></label>
+    <div class="fields">
+      <label class="field"><span>Peso</span><input name="weight_kg" type="number" inputmode="decimal" step="{{wstep}}" min="{{wmin}}" required></label>
+      <label class="field"><span>Unidad</span>{{template "unit-select"}}</label>
+      <label class="field"><span>Reps</span><input name="reps" type="number" inputmode="numeric" step="1" min="1" required></label>
+      <label class="field"><span>RPE</span><input name="rpe" type="number" inputmode="decimal" step="0.5" min="1" max="10" required aria-describedby="rpe-hint"></label>
     </div>
-    <button type="submit" class="primary wide">Añadir serie</button>
+    <div class="action-bar"><button type="submit" class="primary wide">Añadir serie</button></div>
   </form>
   <a class="btn wide" href="{{.Base}}/s/{{.Session.ID}}">Listo</a>
 </section>{{end}}

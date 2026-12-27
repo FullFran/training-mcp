@@ -1,0 +1,10 @@
+{{/* confirm-dialog is the app's own yes/no question, used instead of the
+     browser's confirm(). confirm.js opens it. */}}
+{{define "confirm-dialog"}}<dialog id="confirm" class="confirm" aria-modal="true" aria-labelledby="confirm-text">
+  <p id="confirm-text"></p>
+  <form method="dialog">
+    <button type="submit" class="btn" value="cancel">Cancelar</button>
+    <button type="submit" class="destructive" value="ok">Sí, borrar</button>
+  </form>
+</dialog>
+<script src="{{.Base}}/static/confirm.js" defer></script>{{end}}

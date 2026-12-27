@@ -196,7 +196,7 @@ func TestChatCardsOfferTheFourAnswers(t *testing.T) {
 	}
 	body := get(t, f.handler, "/").Body.String()
 	for _, want := range []string{`value="allow_once" class="primary">Aceptar una vez<`, `value="allow_always" class="ghost">Aceptar siempre en esta sesión<`,
-		`value="reject_once" class="ghost">Rechazar<`, `value="reject_always" class="ghost">Rechazar siempre en esta sesión<`} {
+		`value="reject_once" class="btn risky">Rechazar<`, `value="reject_always" class="btn risky">Rechazar siempre en esta sesión<`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("chat card lacks %q", want)
 		}

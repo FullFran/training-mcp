@@ -1,79 +1,124 @@
-{{define "plans-main.html"}}<main id="plans"{{if .Editing}} class="plan-editor" hx-vals='{"rutina":"{{.Editing}}"}'{{end}}>
-  {{if .Error}}<p class="alert" role="alert">{{.Error}}</p>{{end}}
+{{define "plans-main.html"}}<main id="plans" class="plan-page{{if .Editing}} plan-editor{{end}}" tabindex="-1"{{if .Editing}} hx-vals='{"rutina":"{{.Editing}}"}'{{end}}>
+  {{if .Error}}<p id="plans-error" class="alert" role="alert">{{.Error}}</p>{{end}}
 
   {{if .Creating}}
   <!-- Creating a routine: its name first, then its editor to add exercises. -->
-  <form class="card plan-create" action="{{.Base}}/plans/create" method="post" autocomplete="off">{{if .CSRF}}
+  <form class="stack plan-create" action="{{.Base}}/plans/create" method="post" autocomplete="off">{{if .CSRF}}
     <input type="hidden" name="csrf_token" value="{{.CSRF}}">{{end}}
     <label class="field">
       <span>Nombre de la nueva rutina</span>
-      <input name="name" placeholder="Empuje A" required autofocus>
+      <input name="name" placeholder="Empuje A" required autofocus{{if .Error}} aria-invalid="true" aria-describedby="plans-error"{{end}}>
     </label>
-    <button type="submit" class="btn primary big">Crear y añadir ejercicios</button>
     {{if .Plans}}<a class="btn" href="{{.Base}}/plans">Ver mis rutinas</a>{{end}}
+    <div class="action-bar"><button type="submit" class="btn primary big">Crear y añadir ejercicios</button></div>
   </form>
-  {{else if .Editing}}
-  <a class="back-link" href="{{.Base}}/plans">‹ Todas las rutinas</a>
   {{else}}
-  <div class="plan-actions">
-    <a class="btn big" href="{{.Base}}/plans?nueva=1">✎ Crear a mano</a>
-    <a class="btn big outline" href="{{.Base}}/import">↓ Importar de Hevy o Strong</a>
+  {{if .Editing}}<a class="text-link" href="{{.Base}}/plans">‹ Todas las rutinas</a>{{end}}
+
+  {{if .Plans}}
+  <p class="muted">RPE es el esfuerzo de una serie, de 1 a 10: 10 es no poder hacer ni una repetición más.</p>
+  <ul class="routines">
+    {{range .Plans}}{{$plan := .}}
+    <li>
+      <details class="routine" data-key="rutina-{{.ID}}"{{if $.Editing}} open{{end}}>
+        <summary>
+          <span class="row-main"><h2 class="row-title">{{.Name}}</h2><span class="muted num">{{$.RoutineSummary $plan}}</span></span>
+          <span class="chev" aria-hidden="true">›</span>
+        </summary>
+        <div class="routine-body">
+          {{if isBlank .}}<p class="muted plan-blank">Sin ejercicios todavía: añade el primero.</p>{{end}}
+          <ol class="plan-items">
+            {{range $i, $it := .Items}}{{if not (isPlaceholder $it)}}
+            <li>
+              <details class="plan-item" data-key="ej-{{$plan.ID}}-{{$it.Exercise}}">
+                <summary>
+                  <span class="row-main">
+                    <strong>{{if $it.Superset}}<span class="ss">{{$it.Superset}}</span>{{end}}{{$it.Exercise}}</strong>
+                    <span class="muted num">{{$it.TargetSets}}×{{$it.RepMin}}{{if ne $it.RepMax $it.RepMin}}-{{$it.RepMax}}{{end}}{{if $it.TargetRPE}} @{{num $it.TargetRPE}}{{end}}</span>
+                    {{if $it.Notes}}<span class="muted item-note">{{$it.Notes}}</span>{{end}}
+                  </span>
+                  <span class="chev" aria-hidden="true">›</span>
+                </summary>
+                <form class="stack" hx-post="{{$.Base}}/plans/item" hx-target="#plans" hx-swap="outerHTML" autocomplete="off"
+                      data-saved="Ejercicio guardado" data-error="No se ha podido guardar el ejercicio. Inténtalo de nuevo.">
+                  <input type="hidden" name="plan_id" value="{{$plan.ID}}">
+                  <input type="hidden" name="exercise" value="{{$it.Exercise}}">
+                  <div class="fields">
+                    <label class="field"><span>Series</span><input name="target_sets" type="number" inputmode="numeric" min="1" max="20" value="{{$it.TargetSets}}" required></label>
+                    <label class="field"><span>Reps mín.</span><input name="rep_min" type="number" inputmode="numeric" min="0" value="{{if $it.RepMin}}{{$it.RepMin}}{{end}}"></label>
+                    <label class="field"><span>Reps máx.</span><input name="rep_max" type="number" inputmode="numeric" min="0" value="{{if $it.RepMax}}{{$it.RepMax}}{{end}}"></label>
+                    <label class="field"><span>RPE objetivo</span><input name="target_rpe" type="number" inputmode="decimal" step="0.5" min="1" max="10" value="{{if $it.TargetRPE}}{{num $it.TargetRPE}}{{end}}"></label>
+                    <label class="field"><span>Superserie</span><input name="superset" maxlength="4" value="{{$it.Superset}}" autocapitalize="characters"></label>
+                  </div>
+                  <label class="field"><span>Notas</span><input name="notes" maxlength="2000" value="{{$it.Notes}}"></label>
+                  <button type="submit" class="btn">Guardar ejercicio</button>
+                </form>
+                <div class="item-moves">
+                  <button type="button" class="btn mini" hx-post="{{$.Base}}/plans/move" hx-target="#plans" hx-swap="outerHTML"
+                          hx-vals='{"plan_id":"{{$plan.ID}}","exercise":"{{$it.Exercise}}","direction":"up"}' aria-label="Subir {{$it.Exercise}}"
+                          data-error="No se ha podido mover el ejercicio. Inténtalo de nuevo.">↑ Subir</button>
+                  <button type="button" class="btn mini" hx-post="{{$.Base}}/plans/move" hx-target="#plans" hx-swap="outerHTML"
+                          hx-vals='{"plan_id":"{{$plan.ID}}","exercise":"{{$it.Exercise}}","direction":"down"}' aria-label="Bajar {{$it.Exercise}}"
+                          data-error="No se ha podido mover el ejercicio. Inténtalo de nuevo.">↓ Bajar</button>
+                  <button type="button" class="btn mini risky" hx-post="{{$.Base}}/plans/item/remove" hx-target="#plans" hx-swap="outerHTML"
+                          hx-vals='{"plan_id":"{{$plan.ID}}","exercise":"{{$it.Exercise}}"}' aria-label="Quitar {{$it.Exercise}}"
+                          hx-confirm="¿Quitar «{{$it.Exercise}}» de la rutina «{{$plan.Name}}»?" data-confirm-ok="Sí, quitar"
+                          data-saved="Ejercicio quitado" data-error="No se ha podido quitar el ejercicio. Inténtalo de nuevo.">Quitar</button>
+                </div>
+              </details>
+            </li>
+            {{end}}{{end}}
+          </ol>
+
+          <details class="disclosure" data-key="add-{{.ID}}"{{if or $.Editing (isBlank .)}} open{{end}}>
+            <summary>Añadir ejercicio</summary>
+            <form class="stack add-item-form" hx-post="{{$.Base}}/plans/item" hx-target="#plans" hx-swap="outerHTML" autocomplete="off"
+                  data-saved="Ejercicio añadido" data-error="No se ha podido añadir el ejercicio. Inténtalo de nuevo.">
+              <input type="hidden" name="plan_id" value="{{.ID}}">
+              <label class="field"><span>Ejercicio</span><input name="exercise" list="catalogue" placeholder="ejercicio" required{{if $.Editing}} autofocus{{end}} autocapitalize="none" spellcheck="false"></label>
+              <div class="fields">
+                <label class="field"><span>Series</span><input name="target_sets" type="number" inputmode="numeric" min="1" max="20" value="3" required></label>
+                <label class="field"><span>Reps mín.</span><input name="rep_min" type="number" inputmode="numeric" min="0"></label>
+                <label class="field"><span>Reps máx.</span><input name="rep_max" type="number" inputmode="numeric" min="0"></label>
+                <label class="field"><span>RPE objetivo</span><input name="target_rpe" type="number" inputmode="decimal" step="0.5" min="1" max="10"></label>
+                <label class="field"><span>Superserie</span><input name="superset" maxlength="4" autocapitalize="characters"></label>
+              </div>
+              <button type="submit" class="btn{{if $.Editing}} primary{{end}}">Añadir ejercicio</button>
+            </form>
+          </details>
+
+          <details class="disclosure" data-key="meta-{{.ID}}">
+            <summary>Nombre y notas</summary>
+            <form class="stack plan-id" hx-post="{{$.Base}}/plans/update" hx-target="#plans" hx-swap="outerHTML"
+                  data-saved="Rutina guardada" data-error="No se ha podido guardar la rutina. Inténtalo de nuevo.">
+              <input type="hidden" name="plan_id" value="{{.ID}}">
+              <label class="field"><span>Nombre de la rutina</span><input name="name" value="{{.Name}}" required></label>
+              <label class="field"><span>Notas (opcional)</span><textarea name="notes" rows="3" placeholder="Intención del bloque, qué vigilar…">{{.Notes}}</textarea></label>
+              <button type="submit" class="btn">Guardar rutina</button>
+              <button type="button" class="btn risky"
+                      hx-post="{{$.Base}}/plans/delete" hx-target="#plans" hx-swap="outerHTML"
+                      hx-vals='{"plan_id":"{{.ID}}"}'
+                      hx-confirm="¿Borrar la rutina «{{.Name}}»? Las sesiones ya hechas la conservan."
+                      data-saved="Rutina borrada" data-error="No se ha podido borrar la rutina. Inténtalo de nuevo.">Borrar rutina</button>
+            </form>
+          </details>
+        </div>
+      </details>
+    </li>
+    {{end}}
+  </ul>
+  {{else}}
+  <div class="empty-state">
+    <h2>Sin rutinas todavía</h2>
+    <p class="muted">Una rutina guarda los ejercicios y las series que vas a repetir. Créala a mano o tráela de otra app.</p>
   </div>
   {{end}}
 
-  {{if not .Creating}}
-  {{range .Plans}}
-  <article class="card plan-card">
-    <form class="plan-id" hx-post="{{$.Base}}/plans/update" hx-target="#plans" hx-swap="outerHTML">
-      <input type="hidden" name="plan_id" value="{{.ID}}">
-      <input name="name" value="{{.Name}}" aria-label="Nombre de la rutina" required>
-      <textarea name="notes" rows="2" placeholder="Intención del bloque, qué vigilar…" aria-label="Notas">{{.Notes}}</textarea>
-      <div class="plan-id-actions">
-        <span class="muted">{{if isBlank .}}sin ejercicios{{else}}{{.TotalSets}} series{{end}}</span>
-        <button type="submit" class="mini">Guardar</button>
-        <button type="button" class="mini danger"
-                hx-post="{{$.Base}}/plans/delete" hx-target="#plans" hx-swap="outerHTML"
-                hx-vals='{"plan_id":"{{.ID}}"}'
-                hx-confirm="¿Borrar la rutina «{{.Name}}»? Las sesiones ya hechas la conservan.">Borrar</button>
-      </div>
-    </form>
-
-    <ol class="plan-items">
-      {{$plan := .}}
-      {{if isBlank .}}<li class="muted plan-blank">Sin ejercicios todavía: añade el primero.</li>{{end}}
-      {{range .Items}}{{if not (isPlaceholder .)}}
-      <li>
-        <span class="what">
-          <span class="ex">{{if .Superset}}<span class="ss">{{.Superset}}</span>{{end}}{{.Exercise}}</span>
-          <span class="rx">{{.TargetSets}}×{{.RepMin}}{{if ne .RepMax .RepMin}}-{{.RepMax}}{{end}}{{if .TargetRPE}} @{{num .TargetRPE}}{{end}}</span>
-          {{if .Notes}}<span class="item-note">{{.Notes}}</span>{{end}}
-        </span>
-        <span class="row-actions">
-          <button type="button" class="mini" hx-post="{{$.Base}}/plans/move" hx-target="#plans" hx-swap="outerHTML"
-                  hx-vals='{"plan_id":"{{$plan.ID}}","exercise":"{{.Exercise}}","direction":"up"}' aria-label="Subir">↑</button>
-          <button type="button" class="mini" hx-post="{{$.Base}}/plans/move" hx-target="#plans" hx-swap="outerHTML"
-                  hx-vals='{"plan_id":"{{$plan.ID}}","exercise":"{{.Exercise}}","direction":"down"}' aria-label="Bajar">↓</button>
-          <button type="button" class="mini danger" hx-post="{{$.Base}}/plans/item/remove" hx-target="#plans" hx-swap="outerHTML"
-                  hx-vals='{"plan_id":"{{$plan.ID}}","exercise":"{{.Exercise}}"}' aria-label="Quitar">✕</button>
-        </span>
-      </li>
-      {{end}}{{end}}
-    </ol>
-
-    <form class="add-item" hx-post="{{$.Base}}/plans/item" hx-target="#plans" hx-swap="outerHTML" autocomplete="off">
-      <input type="hidden" name="plan_id" value="{{.ID}}">
-      <input name="exercise" list="catalogue" placeholder="ejercicio" required{{if $.Editing}} autofocus{{end}} aria-label="Ejercicio"
-             autocapitalize="none" spellcheck="false">
-      <input name="target_sets" type="number" inputmode="numeric" min="1" max="20" value="3" required aria-label="Series">
-      <input name="rep_min" type="number" inputmode="numeric" min="0" placeholder="min" aria-label="Reps mínimas">
-      <input name="rep_max" type="number" inputmode="numeric" min="0" placeholder="max" aria-label="Reps máximas">
-      <input name="target_rpe" type="number" inputmode="decimal" step="0.5" min="1" max="10" placeholder="RPE" aria-label="RPE objetivo">
-      <input name="superset" placeholder="ss" maxlength="4" aria-label="Superserie">
-      <button type="submit" class="mini">Añadir</button>
-    </form>
-  </article>
-  {{else}}
-  <p class="empty">Sin rutinas todavía.</p>
+  {{if not .Editing}}
+  <div class="action-bar">
+    <a class="btn primary big" href="{{.Base}}/plans?nueva=1">Crear a mano</a>
+  </div>
+  <a class="btn" href="{{.Base}}/import">Importar de Hevy o Strong</a>
   {{end}}
   {{end}}
 

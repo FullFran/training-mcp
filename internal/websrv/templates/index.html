@@ -1,25 +1,13 @@
 {{define "index.html"}}<!doctype html>
 <html lang="es">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Entreno</title>
-<meta name="theme-color" content="#0f1115">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="manifest" href="{{.Base}}/manifest.webmanifest">
-<link rel="icon" href="{{.Base}}/static/icon-192.png">
-<link rel="apple-touch-icon" href="{{.Base}}/static/icon-192.png">
-<link rel="stylesheet" href="{{.Base}}/static/app.css">
-{{if .CSRF}}<meta name="csrf-token" content="{{.CSRF}}">
-{{end}}</head>
+{{template "head" .}}
 <body class="chat-home" data-mode="{{.Mode}}" data-base="{{.Base}}" data-unit="{{.Unit}}" data-rest-target="{{.RestTarget}}"{{if .CSRF}} hx-headers='{"X-CSRF-Token":"{{.CSRF}}"}'{{end}}>
 {{$active := .Active}}
+{{template "skip-link" .}}
 <!-- Entrenar's tab: continue the live workout, or start the next routine.
      Plain links and forms, so it works without JavaScript; modes.js switches
      screens in place and keeps the URL. -->
-<section id="home" class="home screen" aria-label="Entrenar">
+<section id="home" class="home screen" role="main" aria-label="Entrenar" tabindex="-1">
   <header class="screen-head"><h1>Entrenar</h1><span class="date-chip">{{shortDate .Today}}</span></header>
   <a id="continue" class="hero continue" href="{{.Base}}/?modo=entrenar" data-mode-go="train"{{if not $active}} hidden{{end}}>
     <span class="eyebrow"><span class="live-dot" aria-hidden="true"></span><span class="when-live">En curso</span><span class="when-done">Terminado hoy</span></span>
@@ -57,7 +45,7 @@
   </form>
   <div class="home-actions">
     <button type="button" class="btn" data-free-session>+ Entreno vacío</button>
-    <a class="btn" href="{{$.Base}}/plans" data-panel>Rutinas</a>
+    <a class="btn" href="{{$.Base}}/plans">Rutinas</a>
   </div>
   {{if $.Home.Others}}
   <h2 class="section-label">Otras rutinas</h2>
@@ -77,24 +65,24 @@
     <h2>Aún no tienes rutina</h2>
     <p class="muted">Elige cómo empezar. Puedes cambiarlo luego.</p>
     {{if .CoachOn}}<a id="ask-routine" class="btn primary big" href="{{.Base}}/?modo=planificar" data-mode-go="plan" data-ask="Hazme una rutina de 3 días">Pídele una rutina al coach</a>{{end}}
-    <a class="btn big" href="{{.Base}}/plans?nueva=1" data-panel data-title="Nueva rutina">Crear rutina a mano</a>
-    <a class="btn big" href="{{.Base}}/import" data-panel>Importar de Hevy o Strong</a>
+    <a class="btn big" href="{{.Base}}/plans?nueva=1">Crear rutina a mano</a>
+    <a class="btn big" href="{{.Base}}/import">Importar de Hevy o Strong</a>
     <button type="button" class="btn big outline" data-free-session>Entrenar sin rutina</button>
   </div>
   {{end}}
   {{with .Home.Last}}
   <h2 class="section-label">Última sesión</h2>
-  <a id="last-session" class="list-row card-row" href="{{$.Base}}/s/{{.ID}}" data-panel><span class="row-main"><strong>{{if .PlanName}}{{.PlanName}}{{else}}Entreno libre{{end}}</strong><span class="muted num">{{.SetCount}} serie{{if ne .SetCount 1}}s{{end}} · SI {{num .TotalSI}}</span></span><span class="muted">{{.Ago}}</span></a>
+  <a id="last-session" class="list-row card-row" href="{{$.Base}}/s/{{.ID}}"><span class="row-main"><strong>{{if .PlanName}}{{.PlanName}}{{else}}Entreno libre{{end}}</strong><span class="muted num">{{.SetCount}} serie{{if ne .SetCount 1}}s{{end}} · SI {{num .TotalSI}}</span></span><span class="muted">{{.Ago}}</span></a>
   {{end}}
   </div>
   {{end}}
-  {{if .PendingCount}}<a class="home-review" href="{{.Base}}/review" data-panel>{{.PendingCount}} propuesta{{if ne .PendingCount 1}}s{{end}} del coach por revisar</a>{{end}}
+  {{if .PendingCount}}<a class="home-review" href="{{.Base}}/review">{{.PendingCount}} propuesta{{if ne .PendingCount 1}}s{{end}} del coach por revisar</a>{{end}}
   {{if .CoachOn}}<a class="coach-bar" href="{{.Base}}/?modo=planificar" data-mode-go="plan" data-ask=""><span class="live-dot" aria-hidden="true"></span>Pregunta al coach…</a>{{end}}
 </section>
 
 <!-- Progreso: rendered here when the page opens on it, otherwise loaded from
      /progress the first time the tab is shown (progress.js). -->
-<section id="progress" class="screen" aria-label="Progreso">
+<section id="progress" class="screen" role="main" aria-label="Progreso" tabindex="-1">
   <header class="screen-head"><h1>Progreso</h1></header>
   <div id="progress-body" class="progress-body" hx-get="{{.Base}}/progress" hx-trigger="progress:load" hx-swap="innerHTML"{{if .StatsReady}} data-ready{{end}}>
   {{if .StatsReady}}{{template "progress-body" .}}{{else}}<p class="muted pg-loading">Cargando…</p>{{end}}
@@ -102,10 +90,10 @@
 </section>
 
 <!-- Tú: the person, the coach's configuration, training settings and data.
-     Rows open the existing pages as pushed panels. -->
-<section id="you" class="screen" aria-label="Tú">
+     Rows lead to their own pages. -->
+<section id="you" class="screen" role="main" aria-label="Tú" tabindex="-1">
   <header class="screen-head"><h1>Tú</h1></header>
-  <a class="profile-card" href="{{.Base}}/memory" data-panel data-title="Perfil">
+  <a class="profile-card" href="{{.Base}}/memory">
     <span class="avatar" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></span>
     <span class="row-main"><strong>Perfil</strong><span class="muted">Objetivos, limitaciones y material · lo usa el coach</span></span>
     <span class="chev" aria-hidden="true">›</span>
@@ -113,8 +101,8 @@
 
   <h2 class="section-label">Coach</h2>
   <nav class="list" aria-label="Coach">
-    <a class="list-row" href="{{.Base}}/memory" data-panel data-title="Memoria del coach"><span class="row-main"><strong>Memoria del coach</strong><span class="muted">Lo que recuerda de ti</span></span><span class="chev" aria-hidden="true">›</span></a>
-    {{if .ConnectorsOn}}<a class="list-row" href="{{.Base}}/coach/connectors" data-panel data-title="Conectores"><span class="row-main"><strong>Conectores</strong><span class="muted">Servicios que el coach puede usar</span></span><span class="chev" aria-hidden="true">›</span></a>{{end}}
+    <a class="list-row" href="{{.Base}}/memory"><span class="row-main"><strong>Memoria del coach</strong><span class="muted">Lo que recuerda de ti</span></span><span class="chev" aria-hidden="true">›</span></a>
+    {{if .ConnectorsOn}}<a class="list-row" href="{{.Base}}/coach/connectors"><span class="row-main"><strong>Conectores</strong><span class="muted">Servicios que el coach puede usar</span></span><span class="chev" aria-hidden="true">›</span></a>{{end}}
     {{if .CoachOn}}<button type="button" class="list-row" data-open-model><span class="row-main"><strong>Modelo del coach</strong><span class="muted" data-model-name>El que elijas para cada conversación</span></span><span class="chev" aria-hidden="true">›</span></button>{{end}}
   </nav>
   {{if .CoachOn}}<!-- The account and the conversation list live in Planificar's menu. -->
@@ -124,15 +112,15 @@
 
   <h2 class="section-label">Alimentación</h2>
   <nav class="list" aria-label="Alimentación">
-    <a class="list-row" href="{{.Base}}/meals" data-panel data-title="Comidas"><span class="row-main"><strong>Comidas</strong><span class="muted">Lo que comes cada día, si quieres apuntarlo</span></span><span class="chev" aria-hidden="true">›</span></a>
+    <a class="list-row" href="{{.Base}}/meals"><span class="row-main"><strong>Comidas</strong><span class="muted">Lo que comes cada día, si quieres apuntarlo</span></span><span class="chev" aria-hidden="true">›</span></a>
   </nav>
 
   <h2 class="section-label">Entrenamiento</h2>
   <nav class="list" aria-label="Ejercicios">
-    <a class="list-row" href="{{.Base}}/catalogue" data-panel data-title="Ejercicios"><span class="row-main"><strong>Ejercicios</strong><span class="muted">Grupo muscular y nota de ajuste de cada uno</span></span><span class="chev" aria-hidden="true">›</span></a>
+    <a class="list-row" href="{{.Base}}/catalogue"><span class="row-main"><strong>Ejercicios</strong><span class="muted">Grupo muscular y nota de ajuste de cada uno</span></span><span class="chev" aria-hidden="true">›</span></a>
   </nav>
   <nav class="list" aria-label="Volumen">
-    <a class="list-row" href="{{.Base}}/landmarks" data-panel data-title="Límites de volumen"><span class="row-main"><strong>Límites de volumen</strong><span class="muted">MEV y MRV por grupo muscular</span></span><span class="chev" aria-hidden="true">›</span></a>
+    <a class="list-row" href="{{.Base}}/landmarks"><span class="row-main"><strong>Límites de volumen</strong><span class="muted">MEV y MRV por grupo muscular</span></span><span class="chev" aria-hidden="true">›</span></a>
   </nav>
   <div class="list" aria-label="Entrenamiento">
     <div class="list-row static rest-setting">
@@ -157,8 +145,8 @@
 
   <h2 class="section-label">Datos</h2>
   <nav class="list" aria-label="Datos">
-    <a class="list-row" href="{{.Base}}/import" data-panel data-title="Importar"><span class="row-main"><strong>Importar (Hevy, Strong)</strong><span class="muted">Tu historial desde un CSV</span></span><span class="chev" aria-hidden="true">›</span></a>
-    <a class="list-row" href="{{.Base}}/units/fix" data-panel data-title="Corregir pesos en lb"><span class="row-main"><strong>Corregir pesos en lb</strong><span class="muted">Series hechas en libras que se guardaron como kg</span></span><span class="chev" aria-hidden="true">›</span></a>
+    <a class="list-row" href="{{.Base}}/import"><span class="row-main"><strong>Importar (Hevy, Strong)</strong><span class="muted">Tu historial desde un CSV</span></span><span class="chev" aria-hidden="true">›</span></a>
+    <a class="list-row" href="{{.Base}}/units/fix"><span class="row-main"><strong>Corregir pesos en lb</strong><span class="muted">Series hechas en libras que se guardaron como kg</span></span><span class="chev" aria-hidden="true">›</span></a>
     {{if .CanExport}}<a class="list-row" href="{{.Base}}/export.db" download><span class="row-main"><strong>Exportar base de datos</strong><span class="muted">Copia de seguridad completa</span></span><span class="chev" aria-hidden="true">↓</span></a>{{end}}
   </nav>
   {{if .CSRF}}<form class="list signout" method="post" action="{{.Base}}/logout">
@@ -171,20 +159,19 @@
      leaves a pill on every tab; the list, the entry sheet and the coach
      overlay never move it. -->
 <header class="bar train-bar">
-  <a class="icon-btn collapse" href="{{.Base}}/" data-mode-go="home" aria-label="Minimizar el entreno">⌄</a>
+  <nav aria-label="Entreno"><a class="icon-btn collapse" href="{{.Base}}/" data-mode-go="home" aria-label="Minimizar el entreno">⌄</a></nav>
   <div class="wk-title">
-    <span class="wk-plan" data-live="title">{{if .Session.PlanName}}{{.Session.PlanName}}{{else}}Entreno libre{{end}}</span>
+    <h1 class="wk-plan" data-live="title">{{if .Session.PlanName}}{{.Session.PlanName}}{{else}}Entreno libre{{end}}</h1>
     <span class="wk-stats"><span id="wk-clock" class="clock num" data-clock>0:00</span> <span class="muted num" data-live="sets">{{.WorkingSetCount}}{{if .Progress}}/{{.PlannedSets}}{{end}} serie{{if or (ne .WorkingSetCount 1) .Progress}}s{{end}}</span></span>
   </div>
-  <button type="button" id="finish-open" class="btn primary finish-open" aria-controls="finish">Terminar</button>
 </header>
-<main id="train" class="train">
+<main id="train" class="train" tabindex="-1">
   {{template "panel.html" .}}
 </main>
 <!-- Planificar: the coach's chat, full screen. ☰ lists the conversations;
      the chips lead to the routines, the coach's pending changes and memory. -->
 <header id="plan-head" class="bar chat-bar">
-  <button type="button" id="menu-open" class="icon-btn" aria-label="Conversaciones" aria-controls="drawer" aria-expanded="false">☰</button>
+  <button type="button" id="menu-open" class="icon-btn" aria-label="Conversaciones" aria-controls="drawer" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   <div class="plan-title">
     <h1>Planificar</h1>
     {{if .CoachOn}}<button type="button" id="model-open" class="model-open" aria-haspopup="dialog" aria-controls="model-sheet" aria-label="Modelo del coach"><span id="model-name" class="muted"></span> <span aria-hidden="true">▾</span></button>{{end}}
@@ -193,23 +180,22 @@
 </header>
 <nav id="plan-chips" class="plan-chips" aria-label="Planificar">
   <a href="{{.Base}}/?modo=planificar" aria-current="page">Coach</a>
-  <a href="{{.Base}}/plans" data-panel>Rutinas</a>
-  <a href="{{.Base}}/review" data-panel>Revisión <span class="badge num" data-review-count{{if not .PendingCount}} hidden{{end}}>{{.PendingCount}}</span></a>
-  <a href="{{.Base}}/memory" data-panel>Memoria</a>
-  <a href="{{.Base}}/blocks" data-panel>Bloques</a>
+  <a href="{{.Base}}/plans">Rutinas</a>
+  <a href="{{.Base}}/review">Revisión <span class="badge num" data-review-count{{if not .PendingCount}} hidden{{end}}>{{.PendingCount}}</span></a>
+  <a href="{{.Base}}/memory">Memoria</a>
+  <a href="{{.Base}}/blocks">Bloques</a>
 </nav>
 
-<!-- The menu: panels open over the chat and come back to it; without
-     JavaScript they are plain pages with a link home. -->
-<div id="drawer-scrim" class="scrim" hidden></div>
-<aside id="drawer" class="drawer" aria-label="Menú" hidden>
-  {{if .CoachOn}}<button type="button" id="drawer-new" class="drawer-new">✎ Nueva conversación</button>{{end}}
+<!-- The menu: conversations, the account and shortcuts to other pages. -->
+<dialog id="drawer" class="drawer" aria-modal="true" aria-label="Menú">
+  <button type="button" class="icon-btn drawer-close" data-close-drawer aria-label="Cerrar el menú">×</button>
+  {{if .CoachOn}}<button type="button" id="drawer-new" class="btn drawer-new">Nueva conversación</button>{{end}}
   <nav class="panel-links" aria-label="Paneles">
-    <a href="{{.Base}}/?modo=progreso" data-mode-go="progress">📅 Historial</a>
-    <a href="{{.Base}}/plans" data-panel>📋 Rutinas</a>
-    <a id="review-link" class="{{if .PendingCount}}attention{{end}}" href="{{.Base}}/review" data-panel>✅ Revisar{{if .PendingCount}} ({{.PendingCount}}){{end}}</a>
-    <a href="{{.Base}}/?modo=progreso" data-mode-go="progress">📈 Progreso</a>
-    {{if .ConnectorsOn}}<a href="{{.Base}}/coach/connectors">🔌 Conectores</a>{{end}}
+    <a href="{{.Base}}/?modo=progreso" data-mode-go="progress">Historial</a>
+    <a href="{{.Base}}/plans">Rutinas</a>
+    <a id="review-link" class="{{if .PendingCount}}attention{{end}}" href="{{.Base}}/review">Revisar{{if .PendingCount}} ({{.PendingCount}}){{end}}</a>
+    <a href="{{.Base}}/?modo=progreso" data-mode-go="progress">Progreso</a>
+    {{if .ConnectorsOn}}<a href="{{.Base}}/coach/connectors">Conectores</a>{{end}}
   </nav>
   {{if .CoachOn}}<!-- The person's conversations, filled from /coach/conversations; kept 90 days after the last message. -->
   <nav id="conversations" class="conversations" aria-label="Conversaciones"></nav>{{end}}
@@ -221,7 +207,7 @@
     <p class="muted small">Las conversaciones se borran solas 90 días después del último mensaje.</p>
     {{else}}<p class="muted">El coach no está activado aquí.</p>{{end}}
   </section>
-</aside>
+</dialog>
 
 <!-- The coach: the whole screen in Planificar, an overlay over the workout in
      Entrenar. One chat, so cards and the stream are the same in both. -->
@@ -234,12 +220,12 @@
   <button type="button" id="coach-close" class="icon-btn sheet-close" aria-label="Cerrar el coach">×</button>
 </div>
 <!-- The rest timer keeps counting while the person talks to the coach. -->
-<p id="coach-rest" class="coach-rest" hidden><span>⏱ Descanso <span class="num" data-rest-mirror>0:00</span></span><span class="muted" data-rest-state>sigue contando</span></p>
-<main id="chat" class="chat">
+<p id="coach-rest" class="coach-rest" hidden><span>Descanso <span class="num" data-rest-mirror>0:00</span></span><span class="muted" data-rest-state>sigue contando</span></p>
+<main id="chat" class="chat" tabindex="-1">
   <div id="coach-log" class="coach-log" aria-live="polite">
     <!-- Deterministic cards, rendered here and never by the model. -->
     <div id="chat-cards">
-      {{with .CoachSees}}<a id="coach-sees" class="coach-sees" href="{{$.Base}}/memory" data-panel>
+      {{with .CoachSees}}<a id="coach-sees" class="coach-sees" href="{{$.Base}}/memory">
         <span class="row-main"><strong>El coach ve</strong><span class="muted">{{.Line}}</span></span><span class="chev" aria-hidden="true">›</span>
       </a>{{end}}
       {{if .Progress}}
@@ -260,7 +246,7 @@
             {{range .Plans}}<option value="{{.ID}}">{{.Name}} · {{.TotalSets}} series</option>{{end}}
           </select>
         </label>
-        <button type="submit" class="ghost wide">Empezar este plan</button>
+        <button type="submit" class="btn wide">Empezar este plan</button>
       </form>
       {{end}}
       {{range .Review.Pending}}
@@ -285,7 +271,7 @@
           </form>
           <form method="post" action="{{$.Base}}/review/{{.ID}}/reject">{{if $.CSRF}}
             <input type="hidden" name="csrf_token" value="{{$.CSRF}}">{{end}}
-            <button type="submit" name="answer" value="reject_once" class="ghost">Descartar</button>
+            <button type="submit" name="answer" value="reject_once" class="btn risky">Descartar</button>
           </form>
         </div>
       </article>
@@ -303,8 +289,8 @@
           </form>
           <form method="post" action="{{$.Base}}/review/{{.ID}}/reject">{{if $.CSRF}}
             <input type="hidden" name="csrf_token" value="{{$.CSRF}}">{{end}}
-            <button type="submit" name="answer" value="reject_once" class="ghost">{{index $.Review.Answers "reject_once"}}</button>
-            {{if .InSession}}<button type="submit" name="answer" value="reject_always" class="ghost">{{index $.Review.Answers "reject_always"}}</button>{{end}}
+            <button type="submit" name="answer" value="reject_once" class="btn risky">{{index $.Review.Answers "reject_once"}}</button>
+            {{if .InSession}}<button type="submit" name="answer" value="reject_always" class="btn risky">{{index $.Review.Answers "reject_always"}}</button>{{end}}
           </form>
         </div>
       </article>
@@ -347,14 +333,15 @@
     </div>
   </div>
   <form id="coach-form" class="coach-form" hidden>
-    <p id="coach-listening" class="listening" role="status" hidden>Escuchando… habla y toca 🎤 para terminar</p>
-    <textarea id="coach-text" rows="1" maxlength="4000" placeholder="Pregunta a tu coach" aria-label="Mensaje para el coach"></textarea>
+    <p id="coach-listening" class="listening" role="status" hidden>Escuchando… habla y toca el micrófono para terminar</p>
+    <label class="composer-label" for="coach-text">Mensaje para el coach</label>
+    <textarea id="coach-text" rows="1" maxlength="4000" placeholder="Escribe aquí" enterkeyhint="send"></textarea>
     <div class="composer-row">
       <div id="composer-extras" class="composer-extras"></div>
-      <button type="button" id="thinking-chip" class="chip-btn" aria-controls="model-sheet" hidden>💡 <span>Pensar</span></button>
+      <button type="button" id="thinking-chip" class="chip-btn" aria-controls="model-sheet" hidden><span>Pensar</span></button>
       <span class="grow"></span>
       <!-- Dictation: tap to talk, it stops on silence or on a second tap. -->
-      <button type="button" id="coach-mic" class="mic" aria-label="Dictar" aria-pressed="false" hidden>🎤</button>
+      <button type="button" id="coach-mic" class="mic" aria-label="Dictar" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
       <button type="submit" id="coach-send" class="send" aria-label="Enviar">↑</button>
       <button type="button" id="coach-stop" class="send" aria-label="Detener" hidden>■</button>
     </div>
@@ -382,13 +369,14 @@
     <button type="button" class="rest-adj" data-delta="15">+15</button>
     <button type="button" class="rest-skip">Saltar</button>
   </div>
-  <details id="wk-more" class="wk-more">
-    <summary>{{if $active}}Ajustar{{else}}Registrar una serie{{end}}</summary>
-    <div class="sheet-scrim" data-close-sheet></div>
-    <div class="wk-sheet" role="dialog" aria-label="Entreno">
-    <div class="sheet-head"><span class="grab" aria-hidden="true"></span><button type="button" class="ghost mini" data-close-sheet>Cerrar</button></div>
+  <div id="wk-more" class="wk-more">
+    <button type="button" id="wk-open" class="btn wk-open" aria-controls="wk-sheet" aria-haspopup="dialog">{{if $active}}Ajustar{{else}}Registrar una serie{{end}}</button>
+<!-- The entry form, as a modal sheet. -->
+<dialog id="wk-sheet" class="wk-sheet" aria-modal="true" aria-labelledby="wk-sheet-title" tabindex="-1">
+    <div class="sheet-head"><span class="grab" aria-hidden="true"></span><h2 id="wk-sheet-title" class="sheet-title">Registrar serie</h2><button type="button" class="ghost mini" data-close-sheet>Cerrar</button></div>
     <form id="entry" class="card"
           hx-post="{{.Base}}/sets"
+          hx-sync="this:drop" hx-disabled-elt="find button[type=submit]"
           hx-target="#panel"
           hx-swap="outerHTML"
           autocomplete="off">
@@ -419,7 +407,7 @@
 
       <div class="row">
         <div class="stepper" data-target="weight" data-step="{{if eq unit "lb"}}5{{else}}2.5{{end}}" data-min="{{wmin}}">
-          <span class="label">Peso (<span data-unit-label>{{unit}}</span>)</span>
+          <label class="label" for="weight">Peso (<span data-unit-label>{{unit}}</span>)</label>
           <div class="controls">
             <button type="button" class="pad" data-delta="-1" aria-label="Bajar peso">−</button>
             <input id="weight" name="weight_kg" type="number" inputmode="decimal"
@@ -430,7 +418,7 @@
         </div>
 
         <div class="stepper" data-target="reps" data-step="1" data-min="1">
-          <span class="label">Reps</span>
+          <label class="label" for="reps">Reps</label>
           <div class="controls">
             <button type="button" class="pad" data-delta="-1" aria-label="Bajar reps">−</button>
             <input id="reps" name="reps" type="number" inputmode="numeric"
@@ -457,13 +445,13 @@
 
       <details class="tech">
         <summary>Técnica y nota <span class="muted">(opcional)</span></summary>
-        <input id="technique" name="technique" type="text" list="techniques"
+        <input id="technique" name="technique" type="text" aria-label="Técnica" list="techniques"
                autocapitalize="none" spellcheck="false" placeholder="drop set, rest-pause…">
         <datalist id="techniques">
           {{range techniques}}<option value="{{.}}"></option>{{end}}
         </datalist>
         <div class="note-edit">
-          <input id="note" type="text" maxlength="280" placeholder="montaje: asiento 4, agarre ancho…">
+          <input id="note" type="text" maxlength="280" aria-label="Nota de montaje" placeholder="montaje: asiento 4, agarre ancho…">
           <button type="button" id="save-note" class="mini">Guardar nota</button>
         </div>
       </details>
@@ -471,17 +459,19 @@
       <button type="submit" class="primary">Añadir serie</button>
       <button type="button" id="repeat" class="ghost wide" hidden>Repetir última</button>
     </form>
-    </div>
-  </details>
+</dialog>
+  </div>
 </section>
-{{if .CoachOn}}
-<!-- Asking the coach mid-workout: the chat opens over this screen and closes
-     back to the same point. -->
-<div id="chat-launch" class="chat-launch">
-  <button type="button" id="launch-open" class="launch-open" aria-controls="coach-sheet">Pregunta a tu coach</button>
-  <button type="button" id="launch-mic" class="mic" aria-controls="coach-sheet" aria-label="Dictar al coach">🎤</button>
+<!-- The thumb's row: ask the coach, or finish. -->
+<div class="dock-actions">
+  {{if .CoachOn}}<!-- Asking the coach mid-workout: the chat opens over this screen and
+       closes back to the same point. -->
+  <div id="chat-launch" class="chat-launch">
+    <button type="button" id="launch-open" class="launch-open" aria-controls="coach-sheet" aria-label="Pregunta a tu coach">Coach…</button>
+    <button type="button" id="launch-mic" class="mic" aria-controls="coach-sheet" aria-label="Dictar al coach"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+  </div>{{end}}
+  <button type="button" id="finish-open" class="btn finish-open" aria-controls="finish" aria-haspopup="dialog">Terminar</button>
 </div>
-{{end}}
 </footer>
 {{if .CoachOn}}
 <script src="{{.Base}}/static/markdown.js" defer></script>
@@ -526,27 +516,17 @@
   </div>
 </section>
 
-<!-- One panel at a time over the chat; closing it returns to the same chat. -->
-<section id="panel-sheet" class="panel-sheet" role="dialog" aria-label="Panel" hidden>
-  <header class="bar">
-    <button type="button" id="panel-back" class="ghost">‹ Volver</button>
-    <strong id="panel-title"></strong>
-  </header>
-  <iframe id="panel-frame" title="Panel"></iframe>
-</section>
-
 <!-- The live workout, collapsed: back to it from any tab. -->
 <a id="workout-pill" class="workout-pill" href="{{.Base}}/?modo=entrenar" data-mode-go="train"{{if not $active}} hidden{{end}}>
   <span class="live-dot" aria-hidden="true"></span><span data-live="title">{{if .Session.PlanName}}{{.Session.PlanName}}{{else}}Entreno libre{{end}}</span>
   <span class="num" data-live="count">{{.WorkingSetCount}}{{if .Progress}}/{{.PlannedSets}}{{end}}</span>
   <span class="num clock" data-clock>0:00</span>
 </a>
-<nav id="tabs" class="tabs" aria-label="Secciones">
-  <a href="{{.Base}}/" data-tab="home" data-mode-go="home"{{if eq .Mode "home" "train"}} aria-current="page"{{end}}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12"/></svg><span>Entrenar</span></a>
-  <a href="{{.Base}}/?modo=planificar" data-tab="plan" data-mode-go="plan"{{if eq .Mode "plan"}} aria-current="page"{{end}}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Planificar</span></a>
-  <a href="{{.Base}}/?modo=progreso" data-tab="progress" data-mode-go="progress"{{if eq .Mode "progress"}} aria-current="page"{{end}}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Progreso</span></a>
-  <a href="{{.Base}}/?modo=tu" data-tab="you" data-mode-go="you"{{if eq .Mode "you"}} aria-current="page"{{end}}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span>Tú</span></a>
-</nav>
+{{template "tabs" .}}
+
+<!-- One persistent live region: saved sets, failures and the end of rest. -->
+<div id="toast" class="toast" role="status" aria-atomic="true"></div>
+{{template "confirm-dialog" .}}
 
 <script id="exercise-info" type="application/json">{{.InfoJSON}}</script>
 <script src="{{.Base}}/static/htmx.min.js" defer></script>

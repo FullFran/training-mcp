@@ -754,7 +754,7 @@ func TestHistoryShowsNextWeekSetRecommendation(t *testing.T) {
 	}
 
 	body = get(t, h, base+"/progress").Body.String()
-	if !strings.Contains(body, `class="recommend"`) || !strings.Contains(body, "sube 3 series") {
+	if !strings.Contains(body, `class="section recommend"`) || !strings.Contains(body, "sube 3 series") {
 		t.Fatalf("history should recommend next week's volume: %q", body)
 	}
 	if !strings.Contains(body, "+3") {
@@ -1240,10 +1240,10 @@ func TestProgressBarsDoNotInheritTheTopBar(t *testing.T) {
 		t.Fatal(err)
 	}
 	body := get(t, h, base+"/progress").Body.String()
-	if strings.Contains(body, `<span class="bar">`) || !strings.Contains(body, `class="vbar" role="img" aria-label="pecho: `) {
+	if strings.Contains(body, `<span class="bar">`) || !strings.Contains(body, `<span class="vbar" aria-hidden="true">`) {
 		t.Fatalf("volume bar markup:\n%s", body)
 	}
-	css, err := os.ReadFile("static/app.css")
+	css, err := os.ReadFile("static/pages-data.css")
 	if err != nil {
 		t.Fatal(err)
 	}

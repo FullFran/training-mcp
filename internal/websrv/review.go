@@ -219,7 +219,7 @@ func (s *Server) proposalView(p training.Proposal, unit string) ProposalView {
 		ID: p.ID, ActionType: p.ActionType, Label: actionLabel(p.ActionType), Summary: summary,
 		Fields: proposalFields(p.Payload),
 		Status: status, DecidedBy: decidedByLabels[p.DecidedBy],
-		When: when.In(s.clock().Location()).Format("02/01 15:04"), Error: p.Error, InSession: p.Session != "",
+		When: shortStamp(when.In(s.clock().Location())), Error: p.Error, InSession: p.Session != "",
 		Undoable: p.Undoable, Undone: p.UndoneBy != 0,
 		Draft: routineDraft(p),
 	}
@@ -255,7 +255,7 @@ func (s *Server) reviewData(r *http.Request) (ReviewData, error) {
 		if rule.Effect == training.EffectDeny {
 			verb = "rechazar"
 		}
-		remember := verb + " en " + sessionLabel(rule.Session) + " hasta las " + rule.ExpiresAt.In(s.clock().Location()).Format("15:04 del 02/01")
+		remember := verb + " en " + sessionLabel(rule.Session) + " hasta el " + shortStamp(rule.ExpiresAt.In(s.clock().Location()))
 		data.Rules = append(data.Rules, RuleView{ID: rule.ID, Label: actionLabel(rule.ActionType), Remember: remember})
 	}
 	return data, nil

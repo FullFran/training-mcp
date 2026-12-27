@@ -105,8 +105,10 @@ func weeklyGrid(ctx context.Context, svc *training.Service, monday time.Time) (W
 // WeekDay is one dot of the week strip, Monday first.
 type WeekDay struct {
 	Letter string
-	Done   bool
-	Today  bool
+	// Name is the day in full, read out where the letter alone is ambiguous.
+	Name  string
+	Done  bool
+	Today bool
 }
 
 // MonthSessions is one month header of the history and its sessions.
@@ -140,11 +142,14 @@ type ExerciseStat struct {
 // the best sets, every session's sets and the fatigue between sets last time.
 type ExerciseDetail struct {
 	training.ExerciseHistory
-	Trend   string
-	Delta   float64
-	Top     []training.ExerciseSet
-	Days    []ExerciseDay
-	DropOff *training.DropOffAnalysis
+	Trend string
+	Delta float64
+	// The chart's ends, and how many sessions it draws.
+	First, Latest float64
+	Points        int
+	Top           []training.ExerciseSet
+	Days          []ExerciseDay
+	DropOff       *training.DropOffAnalysis
 }
 
 // ExerciseDay is one session's working sets of the exercise.
@@ -157,6 +162,7 @@ type ExerciseDay struct {
 
 var (
 	weekLetters = [...]string{"L", "M", "X", "J", "V", "S", "D"}
+	weekNames   = [...]string{"lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"}
 	monthNames  = [...]string{"Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"}
 )
 
@@ -217,7 +223,7 @@ func (s *Server) statsData(ctx context.Context) (StatsData, error) {
 	for i := range 7 {
 		date := monday.AddDate(0, 0, i).Format("2006-01-02")
 		done := sessionsByDate[date] > 0
-		out.Week = append(out.Week, WeekDay{Letter: weekLetters[i], Done: done, Today: i == (int(today.Weekday())+6)%7})
+		out.Week = append(out.Week, WeekDay{Letter: weekLetters[i], Name: weekNames[i], Done: done, Today: i == (int(today.Weekday())+6)%7})
 		if done {
 			out.WeekSessions += sessionsByDate[date]
 			out.WeekKG += kgByDate[date]
@@ -387,6 +393,7 @@ func (s *Server) exerciseDetail(w http.ResponseWriter, r *http.Request) {
 	}
 	detail.Trend = sparkline(values)
 	detail.Delta = math.Round((values[len(values)-1]-values[0])*10) / 10
+	detail.First, detail.Latest, detail.Points = values[0], values[len(values)-1], len(values)
 	for _, set := range detail.Days[0].Sets {
 		// Each set carries its session; the latest day may hold two sessions.
 		analyses, err := svc.PerformanceDropOff(ctx, set.SessionID, name)

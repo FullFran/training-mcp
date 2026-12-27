@@ -3,32 +3,24 @@
      time it is logged. */}}
 {{define "catalogue.html"}}<!doctype html>
 <html lang="es">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Ejercicios</title>
-<meta name="theme-color" content="#0f1115">
-<link rel="manifest" href="{{.Base}}/manifest.webmanifest">
-<link rel="icon" href="{{.Base}}/static/icon-192.png">
-<link rel="stylesheet" href="{{.Base}}/static/app.css">
-</head>
+{{template "head" .}}
 <body data-base="{{.Base}}">
 
-<header class="bar back-only">
-  <div><strong>Ejercicios</strong></div>
-  <a class="ghost" href="{{.Base}}/?modo=tu">Tú</a>
-</header>
+{{template "page-head" .}}
 
-<main class="catalogue">
+<main id="contenido" class="page catalogue" tabindex="-1">
   {{if .Error}}<p class="alert" role="alert">{{.Error}}</p>{{end}}
-  <p class="muted">El grupo muscular decide dónde cuentan sus series en el volumen. La nota de ajuste aparece cada vez que lo registras.</p>
+  <p class="hint">El grupo muscular decide dónde cuentan sus series en el volumen. La nota de ajuste aparece cada vez que lo registras. Toca un ejercicio para cambiarlo.</p>
   {{with .Exercises}}{{if not .Entries}}
-  <p class="muted">Aún no hay ejercicios. Aparecerán aquí cuando registres el primero.</p>
-  {{end}}
+  <div class="empty-state">
+    <p class="muted">Aún no hay ejercicios. Aparecerán aquí cuando registres el primero.</p>
+    <a class="btn primary wide" href="{{$.Base}}/">Ir a Entrenar</a>
+  </div>
+  {{else}}
   <ul class="list">{{range .Entries}}{{$e := .}}
-    <li><details class="cat-entry">
+    <li><details class="edit-row" name="cat-entry">
       <summary class="list-row"><span class="row-main"><strong>{{.Exercise}}</strong><span class="muted">{{if .Group}}{{.Group}}{{else}}Sin grupo{{end}}{{if .Note}} · {{.Note}}{{end}}</span></span><span class="chev" aria-hidden="true">›</span></summary>
-      <form method="post" action="{{$.Base}}/catalogue" autocomplete="off">{{if $.CSRF}}
+      <form class="form" method="post" action="{{$.Base}}/catalogue" autocomplete="off">{{if $.CSRF}}
         <input type="hidden" name="csrf_token" value="{{$.CSRF}}">{{end}}
         <input type="hidden" name="exercise" value="{{.Exercise}}">
         <label class="field"><span>Grupo muscular</span>
@@ -44,8 +36,9 @@
       </form>
     </details></li>{{end}}
   </ul>
-  {{end}}
+  {{end}}{{end}}
 </main>
+{{template "page-foot" .}}
 </body>
 </html>
 {{end}}

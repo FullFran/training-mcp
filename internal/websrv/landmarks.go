@@ -26,6 +26,10 @@ func (s *Server) renderLandmarks(w http.ResponseWriter, r *http.Request, status 
 		byGroup[l.MuscleGroup] = l
 	}
 	data := pageData{Base: s.base, Today: s.todayDate(), Error: message}
+	if message != "" {
+		// The row the refused values came from opens again.
+		data.ErrorField = r.PostFormValue("muscle_group")
+	}
 	for _, g := range training.MuscleGroups {
 		l := byGroup[g]
 		l.MuscleGroup = g

@@ -1,121 +1,140 @@
 {{define "memory.html"}}<!doctype html>
 <html lang="es">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Memoria</title>
-<meta name="theme-color" content="#0f1115">
-<link rel="manifest" href="{{.Base}}/manifest.webmanifest">
-<link rel="icon" href="{{.Base}}/static/icon-192.png">
-<link rel="stylesheet" href="{{.Base}}/static/app.css">
-{{if .CSRF}}<meta name="csrf-token" content="{{.CSRF}}">
-{{end}}</head>
+{{template "head" .}}
 <body data-base="{{.Base}}">
 
-<header class="bar">
-  <div><strong>Memoria</strong></div>
-  <div class="bar-actions">
-    <a class="ghost" href="{{.Base}}/review">Revisar</a>
-    <a class="ghost" href="{{.Base}}/">Hoy</a>
-  </div>
-</header>
+{{template "page-head" .}}
 
-<main class="review memory">
+<main id="contenido" class="review memory plan-page" tabindex="-1">
   {{if .Error}}<p class="alert" role="alert">{{.Error}}</p>{{end}}
   <p class="muted">Lo que el entrenador recuerda de ti. Los chats se borran a los 90 días; esto se queda hasta que tú lo borres. Lo que el entrenador olvida o sustituye sigue aquí como historial.</p>
 
-  <nav class="bar-actions" aria-label="Vistas">{{range .Memory.Views}}
-    <a class="ghost{{if eq .Value $.Memory.View}} on{{end}}" href="{{$.Base}}/memory?view={{.Value}}"{{if eq .Value $.Memory.View}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}
+  <nav class="views" aria-label="Vistas">{{range .Memory.Views}}
+    <a href="{{$.Base}}/memory?view={{.Value}}"{{if eq .Value $.Memory.View}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}
   </nav>
 
   {{if eq .Memory.View "conflicts"}}
+  <h2>Conflictos</h2>
   {{range .Memory.Conflicts}}
-  <article class="card proposal" id="conflict-{{.ID}}">
-    <header><strong>Se contradicen</strong>{{if .Reason}} <span class="muted">{{.Reason}}</span>{{end}}</header>
+  <article class="proposal" id="conflict-{{.ID}}">
+    <header><h3>Se contradicen</h3>{{if .Reason}}<p class="muted">{{.Reason}}</p>{{end}}</header>
     <p class="summary"><strong>Nuevo: {{.New.Title}}</strong> · {{.New.Body}}</p>
     <p class="summary"><strong>Anterior: {{.Old.Title}}</strong> · {{.Old.Body}}</p>
-    <form method="post" action="{{$.Base}}/memory/conflicts/{{.ID}}/resolve">{{if $.CSRF}}
-      <input type="hidden" name="csrf_token" value="{{$.CSRF}}">{{end}}
-      <input type="hidden" name="keep" value="new">
-      <button type="submit" class="ghost wide">Quedarme con el nuevo</button>
-    </form>
-    <form method="post" action="{{$.Base}}/memory/conflicts/{{.ID}}/resolve">{{if $.CSRF}}
-      <input type="hidden" name="csrf_token" value="{{$.CSRF}}">{{end}}
-      <input type="hidden" name="keep" value="old">
-      <button type="submit" class="ghost wide">Quedarme con el anterior</button>
-    </form>
-    <form method="post" action="{{$.Base}}/memory/conflicts/{{.ID}}/resolve">{{if $.CSRF}}
-      <input type="hidden" name="csrf_token" value="{{$.CSRF}}">{{end}}
-      <input type="hidden" name="keep" value="both">
-      <button type="submit" class="ghost wide">Los dos son ciertos</button>
-    </form>
+    <div class="decide">
+      <form method="post" action="{{$.Base}}/memory/conflicts/{{.ID}}/resolve" data-saved="Recuerdo guardado">{{if $.CSRF}}
+        <input type="hidden" name="csrf_token" value="{{$.CSRF}}">{{end}}
+        <input type="hidden" name="keep" value="new">
+        <button type="submit" class="btn">Quedarme con el nuevo</button>
+      </form>
+      <form method="post" action="{{$.Base}}/memory/conflicts/{{.ID}}/resolve" data-saved="Recuerdo guardado">{{if $.CSRF}}
+        <input type="hidden" name="csrf_token" value="{{$.CSRF}}">{{end}}
+        <input type="hidden" name="keep" value="old">
+        <button type="submit" class="btn">Quedarme con el anterior</button>
+      </form>
+      <form method="post" action="{{$.Base}}/memory/conflicts/{{.ID}}/resolve" data-saved="Recuerdo guardado">{{if $.CSRF}}
+        <input type="hidden" name="csrf_token" value="{{$.CSRF}}">{{end}}
+        <input type="hidden" name="keep" value="both">
+        <button type="submit" class="btn">Los dos son ciertos</button>
+      </form>
+    </div>
   </article>
   {{else}}
-  <p class="empty">No hay conflictos.</p>
+  <div class="empty-state">
+    <h3>No hay conflictos</h3>
+    <p class="muted">Aparecen cuando dos recuerdos se contradicen.</p>
+    <a class="btn" href="{{.Base}}/memory">Ver los vigentes</a>
+  </div>
   {{end}}
   {{else}}
-  <form method="get" action="{{.Base}}/memory" class="card">
+  <h2 class="sr-only">Recuerdos</h2>
+  <form method="get" action="{{.Base}}/memory" class="stack search" role="search">
     <input type="hidden" name="view" value="{{.Memory.View}}">
-    <label>Buscar <input type="search" name="q" value="{{.Memory.Query}}"></label>
-    <label>Tipo
+    <label class="field"><span>Buscar</span><input type="search" name="q" value="{{.Memory.Query}}" autocomplete="off" enterkeyhint="search"></label>
+    <label class="field"><span>Tipo</span>
       <select name="type">
         <option value="">Todos</option>{{range .Memory.Types}}
         <option value="{{.Value}}"{{if eq .Value $.Memory.Type}} selected{{end}}>{{.Label}}</option>{{end}}
       </select>
     </label>
-    <button type="submit" class="ghost wide">Buscar</button>
+    <button type="submit" class="btn">Buscar</button>
   </form>
 
-  {{range .Memory.Items}}
-  <article class="card proposal" id="memory-{{.ID}}">
-    <header><strong>{{.Title}}</strong> <span class="muted">{{.TypeLabel}}{{if .Pinned}} · fijado{{end}}{{if .Status}} · {{.Status}}{{end}} · {{.When}}</span></header>
-    <p class="summary">{{.Body}}</p>
-    {{if .History}}<details>
-      <summary>Versiones anteriores ({{len .History}})</summary>
-      <ol>{{range .History}}
-        <li><strong>{{.Title}}</strong> · {{.Body}}</li>{{end}}
-      </ol>
-    </details>{{end}}
-    {{if .Active}}
-    {{if .Due}}<form method="post" action="{{$.Base}}/memory/{{.ID}}/confirm">{{if $.CSRF}}
-      <input type="hidden" name="csrf_token" value="{{$.CSRF}}">{{end}}
-      <button type="submit" class="primary wide">Sigue vigente</button>
-    </form>{{end}}
-    <details>
-      <summary>Editar</summary>
-      <form method="post" action="{{$.Base}}/memory/{{.ID}}/update">{{if $.CSRF}}
-        <input type="hidden" name="csrf_token" value="{{$.CSRF}}">{{end}}
-        <label>Título <input name="title" value="{{.Title}}" maxlength="120" required></label>
-        <label>Texto <textarea name="body" rows="4" maxlength="4000" required>{{.Body}}</textarea></label>
-        <label>Tipo
-          <select name="type">{{$type := .Type}}{{range $.Memory.Types}}
-            <option value="{{.Value}}"{{if eq .Value $type}} selected{{end}}>{{.Label}}</option>{{end}}
-          </select>
-        </label>
-        <label><input type="checkbox" name="pinned" value="1"{{if .Pinned}} checked{{end}}> Fijar: siempre se lo recuerda al empezar</label>
-        <button type="submit" class="primary wide">Guardar</button>
-      </form>
-    </details>
+  {{if .Memory.Items}}
+  <ul class="rows memories">
+    {{range .Memory.Items}}
+    <li id="memory-{{.ID}}">
+      <details class="memory-item" data-key="memory-{{.ID}}">
+        <summary>
+          <span class="row-main">
+            <h3 class="row-title">{{.Title}}</h3>
+            <span class="memory-text">{{.Body}}</span>
+            <span class="muted num">{{.TypeLabel}}{{if .Pinned}} · fijado{{end}}{{if .Status}} · {{.Status}}{{end}} · {{.When}}</span>
+          </span>
+          <span class="chev" aria-hidden="true">›</span>
+        </summary>
+        <div class="memory-body">
+          {{if .History}}<details class="disclosure">
+            <summary>Versiones anteriores ({{len .History}})</summary>
+            <ol>{{range .History}}
+              <li><strong>{{.Title}}</strong> · {{.Body}}</li>{{end}}
+            </ol>
+          </details>{{end}}
+          {{if .Active}}
+          {{if .Due}}<form method="post" action="{{$.Base}}/memory/{{.ID}}/confirm" data-saved="Recuerdo confirmado">{{if $.CSRF}}
+            <input type="hidden" name="csrf_token" value="{{$.CSRF}}">{{end}}
+            <button type="submit" class="btn wide">Sigue vigente</button>
+          </form>{{end}}
+          <details class="disclosure">
+            <summary>Editar</summary>
+            <form class="stack" method="post" action="{{$.Base}}/memory/{{.ID}}/update" data-saved="Recuerdo guardado">{{if $.CSRF}}
+              <input type="hidden" name="csrf_token" value="{{$.CSRF}}">{{end}}
+              <label class="field"><span>Título</span><input name="title" value="{{.Title}}" maxlength="120" required autocomplete="off"></label>
+              <label class="field"><span>Texto</span><textarea name="body" rows="4" maxlength="4000" required>{{.Body}}</textarea></label>
+              <label class="field"><span>Tipo</span>
+                <select name="type">{{$type := .Type}}{{range $.Memory.Types}}
+                  <option value="{{.Value}}"{{if eq .Value $type}} selected{{end}}>{{.Label}}</option>{{end}}
+                </select>
+              </label>
+              <label class="check-row"><input type="checkbox" name="pinned" value="1"{{if .Pinned}} checked{{end}}> <span>Fijar: siempre se lo recuerda al empezar</span></label>
+              <button type="submit" class="btn">Guardar recuerdo</button>
+            </form>
+          </details>
+          {{end}}
+          <form method="post" action="{{$.Base}}/memory/{{.ID}}/delete" data-confirm="¿Borrar para siempre «{{.Title}}»?" data-saved="Recuerdo borrado">{{if $.CSRF}}
+            <input type="hidden" name="csrf_token" value="{{$.CSRF}}">{{end}}
+            <button type="submit" class="btn wide risky">Borrar para siempre</button>
+          </form>
+        </div>
+      </details>
+    </li>
     {{end}}
-    <form method="post" action="{{$.Base}}/memory/{{.ID}}/delete">{{if $.CSRF}}
-      <input type="hidden" name="csrf_token" value="{{$.CSRF}}">{{end}}
-      <button type="submit" class="ghost wide risky">Borrar para siempre</button>
-    </form>
-  </article>
+  </ul>
   {{else}}
-  <p class="empty">{{if or .Memory.Query .Memory.Type}}No hay nada con ese filtro.{{else if ne .Memory.View "active"}}No hay nada aquí todavía.{{else}}El coach aún no recuerda nada. Lo que le cuentes y confirmes aparecerá aquí.{{end}}</p>
+  <div class="empty-state">
+    <h3>{{if or .Memory.Query .Memory.Type}}No hay nada con ese filtro.{{else if ne .Memory.View "active"}}No hay nada aquí todavía.{{else}}Sin recuerdos{{end}}</h3>
+    {{if or .Memory.Query .Memory.Type}}<a class="btn" href="{{.Base}}/memory?view={{.Memory.View}}">Quitar el filtro</a>
+    {{else if ne .Memory.View "active"}}<a class="btn" href="{{.Base}}/memory">Ver los vigentes</a>
+    {{else}}<p class="muted">El coach aún no recuerda nada. Lo que le cuentes y confirmes aparecerá aquí.</p>
+    <a class="btn" href="{{.Base}}/?modo=planificar">Hablar con el coach</a>{{end}}
+  </div>
   {{end}}
   {{end}}
 
-  <details class="card">
+  <details class="disclosure delete-all">
     <summary>Borrar todo</summary>
-    <form method="post" action="{{.Base}}/memory/delete-all">{{if .CSRF}}
+    <form class="stack" method="post" action="{{.Base}}/memory/delete-all" data-saved="Memoria borrada">{{if .CSRF}}
       <input type="hidden" name="csrf_token" value="{{.CSRF}}">{{end}}
-      <label>Escribe «borrar» para borrar para siempre todo lo que el entrenador recuerda, también lo olvidado. <input name="confirm" autocomplete="off" required></label>
-      <button type="submit" class="ghost wide risky">Borrar todo</button>
+      <label class="field"><span>Escribe «borrar» para borrar para siempre todo lo que el entrenador recuerda, también lo olvidado.</span>
+        <input name="confirm" autocomplete="off" autocapitalize="none" spellcheck="false" required pattern="\s*[Bb][Oo][Rr][Rr][Aa][Rr]\s*" title="Escribe la palabra «borrar»."></label>
+      <button type="submit" class="btn wide risky">Borrar todo</button>
     </form>
   </details>
+  <a class="list-row card-row" href="{{.Base}}/review"><span class="row-main"><strong>Propuestas por revisar</strong></span><span class="chev" aria-hidden="true">›</span></a>
 </main>
+<div id="toast" class="toast" role="status" aria-atomic="true"></div>
+{{template "confirm-dialog" .}}
+<script src="{{.Base}}/static/plan-pages.js" defer></script>
+{{template "page-foot" .}}
 </body>
 </html>
 {{end}}

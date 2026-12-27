@@ -171,6 +171,8 @@ type BlockForm struct {
 	Calendar bool
 	Plans    []training.Plan
 	Slots    []RotationSlot
+	// Primary marks the form whose button is the screen's main action.
+	Primary bool
 }
 
 func (BlockForm) MaxCount() int { return training.MaxMicrocycles }
@@ -375,6 +377,7 @@ func (s *Server) periodizationData(r *http.Request, selected int64) (Periodizati
 			out.Others = append(out.Others, BlockRow{BlockSummary: b, GoalText: goalText[b.GoalID]})
 		}
 	}
+	out.NewForm.Primary = out.Shown == nil
 	return out, nil
 }
 

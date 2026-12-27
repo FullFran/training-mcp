@@ -12,6 +12,9 @@
   const empty = document.getElementById('cx-empty');
   const flash = document.getElementById('cx-flash');
   const catalog = document.getElementById('cx-catalog');
+  const loading = document.getElementById('cx-loading');
+  const loadError = document.getElementById('cx-load-error');
+  const urlError = document.getElementById('cx-url-error');
 
   const MESSAGES = {
     bad_url: 'La URL debe empezar por https:// y no llevar usuario ni contraseña.',
@@ -37,6 +40,12 @@
   function show(text) {
     flash.textContent = text;
     flash.hidden = !text;
+  }
+
+  // saved says that something went well; show is for what did not.
+  function saved(text) {
+    show('');
+    if (window.planSay) window.planSay(text);
   }
 
   async function call(method, path, body) {
@@ -75,7 +84,7 @@
       window.location.assign(r.authorize_url);
       return;
     }
-    show('Conectado.');
+    saved('Conector conectado');
     await load();
   }
 
@@ -93,7 +102,6 @@
         catalog.append(group);
       }
       const li = el('li', 'cx-card');
-      li.append(el('span', 'cx-icon', e.icon));
       const body = el('div', 'cx-card-body');
       const head = el('div');
       head.append(el('strong', '', e.title));
@@ -102,12 +110,16 @@
       body.append(head, el('div', 'muted', e.summary));
       li.append(body);
       if (!c) {
-        li.append(button('Conectar', 'primary mini', async () => {
+        const add = button('Conectar', 'btn mini', async () => {
           const v = await call('POST', '/coach/connectors/catalog', { entry: e.id });
           await connect(v.id);
-        }));
+        });
+        add.setAttribute('aria-label', 'Conectar ' + e.title);
+        li.append(add);
       } else if (c.state !== 'connected') {
-        li.append(button('Conectar', 'primary mini', () => connect(c.id)));
+        const again = button('Conectar', 'btn mini', () => connect(c.id));
+        again.setAttribute('aria-label', 'Conectar ' + e.title);
+        li.append(again);
       }
       group.append(li);
     }
@@ -128,22 +140,23 @@
       const actions = el('div', 'cx-actions');
       const tools = el('ul', 'cx-tools');
       if (c.state === 'connected') {
-        actions.append(button('Ver herramientas', 'ghost mini', async () => {
+        actions.append(button('Ver herramientas', 'btn mini', async () => {
           const r = await call('GET', '/coach/connectors/' + c.id + '/tools');
           tools.replaceChildren(...r.tools.map((t) => el('li', '', t.description ? t.name + ': ' + t.description : t.name)));
           if (r.tools.length === 0) tools.replaceChildren(el('li', 'muted', 'Sin herramientas.'));
         }));
-        actions.append(button('Desconectar', 'ghost mini', async () => { await call('POST', '/coach/connectors/' + c.id + '/disconnect', {}); await load(); }));
+        actions.append(button('Desconectar', 'btn mini', async () => { await call('POST', '/coach/connectors/' + c.id + '/disconnect', {}); await load(); }));
       } else {
-        actions.append(button('Conectar', 'primary mini', () => connect(c.id)));
+        actions.append(button('Conectar', 'btn mini', () => connect(c.id)));
       }
-      actions.append(button('Quitar', 'ghost mini risky', async () => {
-        if (!window.confirm('¿Quitar ' + c.label + '? Se borran sus credenciales.')) return;
+      actions.append(button('Quitar', 'btn mini risky', async () => {
+        if (!await window.appConfirm('¿Quitar ' + c.label + '? Se borran sus credenciales.', 'Sí, quitar')) return;
         await call('POST', '/coach/connectors/' + c.id + '/remove', {});
+        saved('Conector quitado');
         await load();
       }));
       if (data.grants.some((g) => g.server === c.name)) {
-        actions.append(button('Retirar permisos de la sesión', 'ghost mini', async () => { await call('POST', '/coach/connectors/' + c.id + '/revoke', {}); await load(); }));
+        actions.append(button('Retirar permisos de la sesión', 'btn mini', async () => { await call('POST', '/coach/connectors/' + c.id + '/revoke', {}); await load(); }));
       }
       li.append(actions, tools);
       list.append(li);
@@ -153,30 +166,53 @@
   }
 
   async function load() {
+    loadError.hidden = true;
     try {
       const [list, cat] = await Promise.all([call('GET', '/coach/connectors/list'), call('GET', '/coach/connectors/catalog')]);
       render(list);
       renderCatalog(cat.entries);
-    } catch (err) { show(say(err.message)); }
+    } catch (err) {
+      loadError.hidden = false;
+    } finally {
+      loading.hidden = true;
+    }
+  }
+  document.getElementById('cx-retry').addEventListener('click', () => { loading.hidden = false; load(); });
+
+  // The URL's own problems are told under the URL field.
+  const URL_CODES = new Set(['bad_url', 'blocked_address', 'discovery_failed', 'unreachable', 'oauth_unavailable', 'exists']);
+  function urlProblem(field, code) {
+    urlError.textContent = code ? say(code) : '';
+    urlError.hidden = !code;
+    if (code) {
+      field.setAttribute('aria-invalid', 'true');
+      field.setAttribute('aria-describedby', 'cx-url-error');
+      field.focus();
+    } else {
+      field.removeAttribute('aria-invalid');
+      field.removeAttribute('aria-describedby');
+    }
   }
 
   document.getElementById('cx-add').addEventListener('submit', async (event) => {
     event.preventDefault();
     const form = event.currentTarget;
     const data = Object.fromEntries(new FormData(form));
+    urlProblem(form.elements.url, '');
     try {
       await call('POST', '/coach/connectors', { url: data.url || '', label: data.label || '', token: data.token || '' });
       form.reset();
-      show('Añadido. Pulsa «Conectar».');
+      saved('Servidor añadido. Pulsa «Conectar».');
       await load();
     } catch (err) {
-      show(say(err.message));
+      if (URL_CODES.has(err.message)) urlProblem(form.elements.url, err.message);
+      else show(say(err.message));
     }
   });
 
   const params = new URLSearchParams(window.location.search);
   if (params.get('error')) show(say(params.get('error')));
-  else if (params.get('connected')) show('Conectado.');
+  else if (params.get('connected')) saved('Conector conectado');
   if (params.has('error') || params.has('connected')) history.replaceState(null, '', window.location.pathname);
   load();
 })();

@@ -89,7 +89,7 @@ func TestEveryWeightInputConvertsItsUnit(t *testing.T) {
 	for _, want := range []string{
 		`<input type="hidden" name="weight_unit" value="lb">`,
 		`data-unit-toggle`,
-		`<span class="label">Peso (<span data-unit-label>lb</span>)</span>`,
+		`<label class="label" for="weight">Peso (<span data-unit-label>lb</span>)</label>`,
 	} {
 		if !strings.Contains(page, want) {
 			t.Fatalf("workout lacks %s", want)
@@ -218,7 +218,7 @@ func TestWeightsShowInTheDefaultUnitEverywhere(t *testing.T) {
 	id := strconv.FormatInt(sessions[0].ID, 10)
 
 	checks := map[string][]string{
-		base + "/?modo=entrenar":                    {"220.5 lb × 5", `data-weight="220.5"`, "mejor 220.5 lb × 5", `<span>lb</span><span>Reps</span>`},
+		base + "/?modo=entrenar":                    {"220.5 lb × 5", `data-weight="220.5"`, "mejor 220.5 lb × 5"},
 		base + "/s/" + id:                           {"220.5 lb × 5"},
 		base + "/progress":                          {"mejor 220.5 × 5", "1.102 lb"},
 		base + "/progress/exercise?name=sentadilla": {"220.5 × 5", "<small>lb</small>"},

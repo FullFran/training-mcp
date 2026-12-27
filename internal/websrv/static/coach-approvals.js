@@ -10,11 +10,6 @@
   const queue = [];
   let box = null;
 
-  const css = document.createElement('link');
-  css.rel = 'stylesheet';
-  css.href = base + '/static/connectors.css';
-  document.head.append(css);
-
   const ANSWERS = [
     ['allow_once', 'Permitir una vez', 'allow'],
     ['allow_always', 'Permitir en esta sesión', ''],

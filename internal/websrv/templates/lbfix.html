@@ -4,52 +4,42 @@
      can be undone. Weights here are the stored kg, before and after. */}}
 {{define "lbfix.html"}}<!doctype html>
 <html lang="es">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Corregir pesos en lb</title>
-<meta name="theme-color" content="#0f1115">
-<link rel="manifest" href="{{.Base}}/manifest.webmanifest">
-<link rel="icon" href="{{.Base}}/static/icon-192.png">
-<link rel="stylesheet" href="{{.Base}}/static/app.css">
-</head>
+{{template "head" .}}
 <body data-base="{{.Base}}">
 
-<header class="bar back-only">
-  <div><strong>Corregir pesos en lb</strong></div>
-  <a class="ghost" href="{{.Base}}/?modo=tu">Tú</a>
-</header>
+{{template "page-head" .}}
 
-<main class="lbfix">
-  {{if .Error}}<p class="alert" role="alert">{{.Error}}</p>{{end}}
+<main id="contenido" class="page lbfix" tabindex="-1">
+  {{if .Error}}<p id="lbfix-error" class="alert" role="alert">{{.Error}}</p>{{end}}
   {{with .LbFix}}
   {{if .Done}}
-  <section class="card lbfix-done" role="status">
+  <section class="card" role="status">
     <strong>Corregida{{if ne .DoneCount 1}}s{{end}} {{.DoneCount}} serie{{if ne .DoneCount 1}}s{{end}}.</strong>
     <span class="muted">Cada peso se leyó como lb y se guardó en kg.</span>
     <form method="post" action="{{$.Base}}/review/{{.Done}}/undo">{{if $.CSRF}}
       <input type="hidden" name="csrf_token" value="{{$.CSRF}}">{{end}}
-      <button type="submit" class="btn">Deshacer</button>
+      <button type="submit" class="btn wide">Deshacer</button>
     </form>
   </section>
   {{end}}
 
-  <p class="muted">Para series que hiciste en libras pero se guardaron como kg (135 lb guardado como 135 kg). Cada serie marcada se lee como lb y se guarda en kg. Una serie ya corregida no se vuelve a convertir, y se puede deshacer.</p>
+  <p class="hint">Para series que hiciste en libras pero se guardaron como kg (135 lb guardado como 135 kg). Cada serie marcada se lee como lb y se guarda en kg. Una serie ya corregida no se vuelve a convertir, y se puede deshacer.</p>
 
-  <form class="card lbfix-scope" method="get" action="{{$.Base}}/units/fix" autocomplete="off">
+  <form class="section form" method="get" action="{{$.Base}}/units/fix" autocomplete="off">
+    <h2>Elegir series</h2>
     <label class="field"><span>Ejercicio</span>
-      <input name="exercise" list="lbfix-exercises" value="{{.Scope.Exercise}}" placeholder="press banca" required></label>
+      <input type="text" name="exercise" list="lbfix-exercises" value="{{.Scope.Exercise}}" placeholder="press banca" required{{if $.Error}} aria-describedby="lbfix-error"{{end}}></label>
     <datalist id="lbfix-exercises">{{range .Exercises}}<option value="{{.}}"></option>{{end}}</datalist>
-    <div class="lbfix-dates">
+    <div class="fields">
       <label class="field"><span>Desde</span><input type="date" name="from" value="{{.Scope.From}}" required></label>
       <label class="field"><span>Hasta</span><input type="date" name="to" value="{{.Scope.To}}" required></label>
     </div>
-    <button type="submit" class="btn">Ver series</button>
-    <p class="muted small">Para una sesión, ábrela en Progreso y toca «Corregir pesos en lb».</p>
+    <button type="submit" class="{{if .Preview}}btn{{else}}primary{{end}} wide">Ver series</button>
+    <p class="hint">Para una sola sesión, ábrela en Progreso y toca «Corregir pesos en lb».</p>
   </form>
 
   {{with .Preview}}
-  <form class="card lbfix-preview" action="{{$.Base}}/units/fix" method="post">{{if $.CSRF}}
+  <form class="section divided form" action="{{$.Base}}/units/fix" method="post">{{if $.CSRF}}
     <input type="hidden" name="csrf_token" value="{{$.CSRF}}">{{end}}
     <h2>{{.Count}} serie{{if ne .Count 1}}s{{end}} por corregir{{if .Corrected}} · {{.Corrected}} ya corregida{{if ne .Corrected 1}}s{{end}}{{end}}</h2>
     {{if .Sets}}<ul class="list">{{range .Sets}}
@@ -59,12 +49,13 @@
         <span class="num">{{num .OldKG}} kg{{if not .Corrected}} → {{num .NewKG}} kg{{end}}</span>
       </label></li>{{end}}
     </ul>
-    {{if .Count}}<button type="submit" class="btn primary big">Corregir las series marcadas</button>{{end}}
-    {{else}}<p class="muted">No hay series en ese rango.</p>{{end}}
+    {{if .Count}}<div class="action-bar"><button type="submit" class="primary wide">Corregir las series marcadas</button></div>{{end}}
+    {{else}}<p class="empty">No hay series en ese rango. Prueba con otras fechas u otro ejercicio.</p>{{end}}
   </form>
   {{end}}
   {{end}}
 </main>
+{{template "page-foot" .}}
 </body>
 </html>
 {{end}}

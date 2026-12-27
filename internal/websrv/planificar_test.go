@@ -83,7 +83,7 @@ func TestPlanificarHeaderHasConversationsNewAndChips(t *testing.T) {
 		}
 		at = i
 	}
-	for _, want := range []string{`aria-current="page">Coach<`, `href="/plans" data-panel`, `href="/review" data-panel`, `href="/memory" data-panel`, `<span class="badge num" data-review-count>2</span>`} {
+	for _, want := range []string{`aria-current="page">Coach<`, `href="/plans"`, `href="/review"`, `href="/memory"`, `<span class="badge num" data-review-count>2</span>`} {
 		if !strings.Contains(chips, want) {
 			t.Fatalf("chips lack %s:\n%s", want, chips)
 		}
@@ -108,7 +108,7 @@ func TestPlanificarShowsWhatTheCoachSees(t *testing.T) {
 		t.Fatal(err)
 	}
 	card := section(t, get(t, w.handler, "/?modo=planificar").Body.String(), `id="coach-sees"`, "</a>")
-	for _, want := range []string{`El coach ve`, `1 rutina`, `1 entreno en 4 semanas`, `0 recuerdos`, `href="/memory" data-panel`} {
+	for _, want := range []string{`El coach ve`, `1 rutina`, `1 entreno en 4 semanas`, `0 recuerdos`, `href="/memory"`} {
 		if !strings.Contains(card, want) {
 			t.Fatalf("context card lacks %q:\n%s", want, card)
 		}
