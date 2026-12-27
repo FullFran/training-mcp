@@ -11,3 +11,7 @@
 .env
 .env.*
 !.env.example
+
+# Project verification skill: installed tools and run evidence
+.claude/skills/verify-webapp/node_modules/
+.claude/skills/verify-webapp/evidence/

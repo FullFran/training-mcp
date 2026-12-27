@@ -1,0 +1,37 @@
+# Phone web app redesign
+
+Redesign the look, UX and accessibility of the phone web app (`internal/websrv`) after the design
+language of Álvaro's Hagalink apps (hg5, as in the support portal), and add a verification skill
+that drives the real app and fails on accessibility and layout regressions.
+
+## Specs
+
+- S1. "La app movil quiero hacer un rediseño completo y cambiar totalmente el diseño y la accesibilidad para que sea como las apps web de alvaro mi socio de hagalink."
+- S2. "busca ejemplos y audita todo"
+- S3. "usa las skills de verificacion que tienes para crear verificaciones nuevas"
+- S4. "busca como hacer aplicaciones de este tipo y cambiamos totalmente para mejorar la UX"
+
+Design reference (from Álvaro's code, read on 2026-12-27): near-black layered surfaces
+(#0A0A0C, #121216, #1A1A20, #22222A) split by 1px borders, no shadows; one violet accent
+(#8B5CF6, filled #7C3AED, hover #6D28D9, text #A78BFA); text #F5F5F6, muted #A3A3AD, input border
+#6B6B86; up #4ADE80, down #FF6B81, warn #FBBF24; Schibsted Grotesk; 4px spacing scale; radii
+24/16/12/8; 44px touch floor; 2px violet focus ring with 2px offset; motion 150/240ms, off under
+reduced motion; rows with dividers instead of nested cards; floating bottom bar; sticky bottom
+actions with safe-area padding; toasts with undo; every state designed.
+
+Audit blockers to fix (2026-12-27): entry sheet weight/reps inputs render 6px wide
+(`static/app.css:110-117`); failed or offline set logging is silent; light theme hides text on
+the session page.
+
+## Tasks
+
+- [ ] T1 (S3) verification skill `.claude/skills/verify-webapp`: launch with seed data, journeys for axe, target size, reflow at 320px, contrast, log-a-set. Route: delegated (parallel with T2).
+- [ ] T2 (S1, S4) design tokens, base components and the training screen, with the three blockers. Route: delegated (parallel with T1).
+- [ ] T3 (S1) owner reviews the direction on screenshots before the remaining pages.
+- [ ] T4 (S1, S4) shell and navigation: one header, bottom bar on every page, no iframe sheet.
+- [ ] T5 (S1, S4) remaining pages: plan, progress, you, plans, review, memory, blocks, meals, catalogue, landmarks, import, past, session, measure, connectors.
+
+## Log
+
+- L1 (2026-12-27, user): "La app movil quiero hacer un rediseño completo y cambiar totalmente el diseño y la accesibilidad para que sea como las apps web de alvaro mi socio de hagalink. busca ejemplos y audita todo, usa las skills de verificacion que tienes para crear verificaciones nuevas y busca como hacer aplicaciones de este tipo y cambiamos totalmente para mejorar la UX"
+- L2 (2026-12-27): three read-only reports done: Álvaro's design language, audit of the current app (harness and screenshots in /tmp/webaudit.lJwc6w), phone web practice. Assumption by the agent, not confirmed by the owner: "la app móvil" is `internal/websrv`; dark only, as hg5 has no light theme.
